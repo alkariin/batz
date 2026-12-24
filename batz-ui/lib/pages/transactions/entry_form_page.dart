@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../components/date_field.dart';
+import '../../components/dates_picker.dart';
 import '../../domain/calendar_date.dart';
 import '../../domain/ids.dart';
 import '../../domain/ledger/account.dart';
@@ -13,11 +14,13 @@ import '../../l10n/app_localizations.dart';
 import '../ledger_cubit.dart';
 import '../ledger_texts.dart';
 import '../refunds/refund_target_page.dart';
+import 'dates_editor.dart';
 import 'split_editor.dart';
 
 /// Records an expense or an income, or modifies [transaction]: in one
 /// category, or split between several, each line with its amount and
-/// period.
+/// period. A new entry in one category may have several dates: it records
+/// one transaction per date.
 class EntryFormPage extends StatefulWidget {
   const EntryFormPage({super.key, this.transaction});
 
@@ -56,6 +59,13 @@ class _EntryFormPageState extends State<EntryFormPage> {
 
   bool get _split => _splitLines.isNotEmpty;
 
+  /// The dates of an entry recorded at several dates, in order; empty while
+  /// it has one, that of [_date]. [_date] then holds the last one, whose year
+  /// gives the categories offered.
+  final List<EntryDateEdit> _dates = [];
+
+  bool get _severalDates => _dates.isNotEmpty;
+
   /// The line an entry in one category keeps: the one left when a split
   /// entry is brought back to one line.
   late String? _mainLineId = _existing?.line?.id;
@@ -76,7 +86,45 @@ class _EntryFormPageState extends State<EntryFormPage> {
     for (final line in _splitLines) {
       line.dispose();
     }
+    for (final date in _dates) {
+      date.dispose();
+    }
     super.dispose();
+  }
+
+  /// Chooses the dates on a calendar. The date typed is one of them, but not
+  /// the day proposed by default.
+  Future<void> _pickDates() async {
+    final typed = DateField.read(_date);
+    final picked = await pickDates(
+      context,
+      selected: _severalDates ? {for (final d in _dates) d.date} : {if (typed != null && typed != _initialDate) typed},
+    );
+    if (picked != null && mounted) _setDates(picked);
+  }
+
+  /// Gives the entry these [dates], those it already has with their amount;
+  /// with one date, it is an entry of one transaction again.
+  void _setDates(Set<CalendarDate> dates) {
+    final before = {for (final d in _dates) d.date: d};
+    final edits = [for (final date in dates.toList()..sort()) before.remove(date) ?? EntryDateEdit(date)];
+    final removed = before.values.toList();
+    if (edits.isNotEmpty) _date.text = DateField.text(edits.last.date);
+    if (edits.length == 1) {
+      final own = edits.single.amount.text.trim();
+      if (own.isNotEmpty) _amount.text = own;
+      removed.add(edits.removeLast());
+    }
+    _dates
+      ..clear()
+      ..addAll(edits);
+    _dateChanged(context.read<LedgerCubit>().state.ledger);
+    // Their fields leave the screen with this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final date in removed) {
+        date.dispose();
+      }
+    });
   }
 
   /// Splits the entry: its category and period become the first line, a
@@ -153,19 +201,12 @@ class _EntryFormPageState extends State<EntryFormPage> {
       setState(() {});
       return;
     }
-    final before = ledger.treeOrPreview(_year), after = ledger.treeOrPreview(date.year);
-    String? sameName(String? id) {
-      final previous = ledger.categories[id] ?? before.byId[id];
-      final match = previous == null ? null : after.named(previous.name);
-      return match != null && after.canHoldTransactions(match.id) ? match.id : null;
-    }
-
     setState(() {
-      _year = date.year;
-      _categoryId = sameName(_categoryId);
+      _categoryId = ledger.sameCategoryIn(date.year, _categoryId, from: _year);
       for (final line in _splitLines) {
-        line.categoryId = sameName(line.categoryId);
+        line.categoryId = ledger.sameCategoryIn(date.year, line.categoryId, from: _year);
       }
+      _year = date.year;
     });
   }
 
@@ -175,9 +216,67 @@ class _EntryFormPageState extends State<EntryFormPage> {
     return category == null ? Direction.outflow : defaultDirection(tree.natureOf(category.id));
   }
 
-  Future<void> _save(Ledger ledger) async {
+  /// Records one transaction per date, all of them or none: each with the
+  /// amount of its date and, in another year, the category of the same name.
+  Future<void> _saveDates(Ledger ledger) async {
     final l = AppLocalizations.of(context);
+    final common = _commonCents;
+    final amounts = [for (final date in _dates) date.cents(common)];
+    final categoryIds = {
+      for (final year in {for (final date in _dates) date.date.year})
+        year: ledger.sameCategoryIn(year, _categoryId, from: _year),
+    };
+    final category = ledger.treeOrPreview(_year).byId[_categoryId];
+    final yearWithout = categoryIds.keys.where((year) => categoryIds[year] == null).firstOrNull;
+    final String? problem;
+    if (amounts.contains(null)) {
+      problem = l.errorAmountInvalid;
+    } else if (_accountId == null) {
+      problem = l.errorAccountMissing;
+    } else if (category == null) {
+      problem = l.errorCategoryMissing;
+    } else if (yearWithout != null) {
+      problem = l.entryDatesNoCategory(category.name, yearWithout);
+    } else {
+      problem = null;
+    }
+    if (problem != null) {
+      showMessage(context, problem);
+      return;
+    }
+    final direction = _effectiveDirection(ledger.treeOrPreview(_year));
+    final entries = [
+      for (final (i, date) in _dates.indexed)
+        (
+          id: date.transactionId,
+          lineId: date.lineId,
+          draft: EntryDraft(
+            accountId: _accountId!,
+            date: date.date,
+            cents: amounts[i]!,
+            direction: direction,
+            categoryId: categoryIds[date.date.year],
+            description: _description.text,
+            note: _note.text,
+          ),
+        ),
+    ];
+    final saved = await applyToLedger(context, (ledger) => ledger.recordEntries(entries));
+    if (!saved || !mounted) return;
+    showMessage(context, l.entryDatesSaved(entries.length));
+    Navigator.of(context).pop();
+  }
+
+  /// The amount typed for the entry, or null when it is not above zero.
+  int? get _commonCents {
     final cents = parseAmount(_amount.text);
+    return cents == null || cents <= 0 || _amount.text.trim().startsWith('-') ? null : cents;
+  }
+
+  Future<void> _save(Ledger ledger) async {
+    if (_severalDates) return _saveDates(ledger);
+    final l = AppLocalizations.of(context);
+    final cents = _commonCents;
     final date = DateField.read(_date);
     final direction = date == null ? Direction.outflow : _effectiveDirection(ledger.treeOrPreview(date.year));
     // Only money that comes in refunds an expense; its period is then its
@@ -187,7 +286,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
     final start = _customPeriod && !refund && !split ? DateField.read(_periodStart) : null;
     final end = _customPeriod && !refund && !split ? DateField.read(_periodEnd) : null;
     final String? problem;
-    if (cents == null || cents <= 0 || _amount.text.trim().startsWith('-')) {
+    if (cents == null) {
       problem = l.errorAmountInvalid;
     } else if (date == null || (_customPeriod && !refund && !split && (start == null || end == null))) {
       problem = l.errorDateInvalid;
@@ -247,6 +346,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
     final categories = tree.assignable;
     final categoryId = categories.any((c) => c.id == _categoryId) ? _categoryId : null;
     final direction = _effectiveDirection(tree);
+    final refund = _refund && direction == Direction.inflow && !_severalDates;
 
     return Scaffold(
       appBar: AppBar(title: Text(_existing == null ? l.entryNewTitle : l.entryEditTitle)),
@@ -283,12 +383,36 @@ class _EntryFormPageState extends State<EntryFormPage> {
             onSelectionChanged: (s) => setState(() => _direction = s.single),
           ),
           const SizedBox(height: 12),
-          DateField(
-            fieldKey: const Key('date'),
-            controller: _date,
-            label: l.fieldDate,
-            onChanged: () => _dateChanged(ledger),
-          ),
+          if (_severalDates)
+            DatesEditor(
+              dates: _dates,
+              commonCents: _commonCents,
+              onChanged: () => setState(() {}),
+              onPick: _pickDates,
+              onRemove: (removed) => _setDates({
+                for (final d in _dates)
+                  if (d != removed) d.date,
+              }),
+            )
+          else ...[
+            DateField(
+              fieldKey: const Key('date'),
+              controller: _date,
+              label: l.fieldDate,
+              onChanged: () => _dateChanged(ledger),
+            ),
+            // A split, a period or a refund belongs to one payment.
+            if (_existing == null && !_split && !_customPeriod && !refund)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('severalDates'),
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: Text(l.entrySeveralDates),
+                  onPressed: _pickDates,
+                ),
+              ),
+          ],
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: ValueKey('account-${accounts.length}'),
@@ -298,7 +422,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
             items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
             onChanged: (id) => setState(() => _accountId = id),
           ),
-          if (direction == Direction.inflow) ...[
+          if (direction == Direction.inflow && !_severalDates) ...[
             SwitchListTile(
               key: const Key('entryRefund'),
               contentPadding: EdgeInsets.zero,
@@ -326,7 +450,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
             ],
           ],
           const SizedBox(height: 12),
-          if (!(_refund && direction == Direction.inflow) && _split)
+          if (!refund && _split)
             SplitEditor(
               lines: _splitLines,
               tree: tree,
@@ -335,7 +459,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
               onAdd: _addLine,
               onRemove: _removeLine,
             )
-          else if (!(_refund && direction == Direction.inflow)) ...[
+          else if (!refund) ...[
             DropdownButtonFormField<String>(
               key: ValueKey('category-$_year-$categoryId'),
               initialValue: categoryId,
@@ -350,15 +474,16 @@ class _EntryFormPageState extends State<EntryFormPage> {
               ],
               onChanged: (id) => setState(() => _categoryId = id),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const Key('split'),
-                icon: const Icon(Icons.call_split),
-                label: Text(l.splitAction),
-                onPressed: categories.isEmpty ? null : _startSplit,
+            if (!_severalDates)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  key: const Key('split'),
+                  icon: const Icon(Icons.call_split),
+                  label: Text(l.splitAction),
+                  onPressed: categories.isEmpty ? null : _startSplit,
+                ),
               ),
-            ),
           ],
           const SizedBox(height: 12),
           TextField(
@@ -375,7 +500,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
             maxLines: null,
             decoration: InputDecoration(labelText: l.fieldNote),
           ),
-          if (!(_refund && direction == Direction.inflow) && !_split)
+          if (!refund && !_split && !_severalDates)
             SwitchListTile(
               key: const Key('customPeriod'),
               contentPadding: EdgeInsets.zero,
@@ -394,13 +519,17 @@ class _EntryFormPageState extends State<EntryFormPage> {
                 }
               }),
             ),
-          if (_customPeriod && !(_refund && direction == Direction.inflow) && !_split) ...[
+          if (_customPeriod && !refund && !_split && !_severalDates) ...[
             DateField(fieldKey: const Key('periodStart'), controller: _periodStart, label: l.periodStart),
             const SizedBox(height: 12),
             DateField(fieldKey: const Key('periodEnd'), controller: _periodEnd, label: l.periodEnd),
           ],
           const SizedBox(height: 24),
-          FilledButton(key: const Key('save'), onPressed: () => _save(ledger), child: Text(l.save)),
+          FilledButton(
+            key: const Key('save'),
+            onPressed: () => _save(ledger),
+            child: Text(_severalDates ? l.entryDatesSave(_dates.length) : l.save),
+          ),
         ],
       ),
     );

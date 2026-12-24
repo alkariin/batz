@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/csv_reader.dart';
 import '../../support/ledger_fixture.dart' show d, entry;
 import '../../support/services.dart';
-import '../accounts/accounts_page_test.dart' show settle;
+import '../accounts/accounts_page_test.dart' show settle, tapInList;
 
 /// The save dialog: saves while [accept], cancels otherwise.
 class SaveDialog implements FileAccess {
@@ -72,8 +72,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Plus')));
     await settle(tester);
-    await tester.scrollUntilVisible(find.byKey(const Key('moreExport')), 200);
-    await tester.tap(find.byKey(const Key('moreExport')));
+    await tapInList(tester, find.byKey(const Key('moreExport')));
     await settle(tester);
     expect(find.text('Exporter les données'), findsWidgets);
     expect(

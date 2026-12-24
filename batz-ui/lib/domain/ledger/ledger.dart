@@ -294,6 +294,18 @@ class Ledger {
     ]);
   }
 
+  /// The category of the tree of [year] that has the name of [categoryId], a
+  /// category of the tree of [from] (either tree may be a preview): what an
+  /// entry keeps when its date changes year. Null when there is none, or when
+  /// it cannot hold transactions.
+  String? sameCategoryIn(int year, String? categoryId, {required int from}) {
+    final category = categories[categoryId] ?? treeOrPreview(from).byId[categoryId];
+    if (category == null) return null;
+    final tree = treeOrPreview(year);
+    final match = year == from ? category : tree.named(category.name);
+    return match != null && tree.canHoldTransactions(match.id) ? match.id : null;
+  }
+
   /// Creates the tree of [year]: a copy of the tree of [sourceYearFor], of its mapping rules and of its
   /// redistribution rules, or, without any tree, the two empty groups « Revenus » and « Dépenses ». Copies
   /// get computed identifiers; a copied rule targets the copy of its category.
@@ -543,14 +555,14 @@ class Ledger {
         for (final category in categoriesOf(t)) category.name,
         accounts[t.accountId]?.name ?? '',
         accounts[t.counterpartAccountId]?.name ?? '',
-        _amountText(t.amount),
+        amountSearchText(t.amount),
       ].join(' '),
     );
     return words.every(haystack.contains);
   }
 
   /// An amount as typed in a search: 1234.50, without sign or separators.
-  static String _amountText(int cents) {
+  static String amountSearchText(int cents) {
     final abs = cents.abs();
     return '${abs ~/ 100}.${(abs % 100).toString().padLeft(2, '0')}';
   }
@@ -687,15 +699,24 @@ class Ledger {
   /// Records a manual expense or income, [id] with its line [lineId]. It is
   /// validated at once. If the year of the payment has no tree yet, the tree
   /// is created by the same modification.
-  Modification recordEntry(String id, String lineId, EntryDraft draft) {
-    _checkManualAccount(draft.accountId, transfer: false);
-    final changes = [
-      ..._entryChanges(id, lineId, draft),
-      FieldChange(TransactionFields.entity, id, TransactionFields.status, TransactionStatus.validated.name),
-      FieldChange(TransactionFields.entity, id, TransactionFields.counterpartAccountId, null),
-      ...treeChangesFor(draft.date.year),
-    ];
-    return Modification(changes);
+  Modification recordEntry(String id, String lineId, EntryDraft draft) =>
+      recordEntries([(id: id, lineId: lineId, draft: draft)]);
+
+  /// Records several manual expenses or incomes by one modification, each as
+  /// [recordEntry] does: all of them, or none when one is refused. The tree
+  /// of a year that has none is created once.
+  Modification recordEntries(List<NewEntry> entries) {
+    for (final entry in entries) {
+      _checkManualAccount(entry.draft.accountId, transfer: false);
+    }
+    return Modification([
+      for (final (:id, :lineId, :draft) in entries) ...[
+        ..._entryChanges(id, lineId, draft),
+        FieldChange(TransactionFields.entity, id, TransactionFields.status, TransactionStatus.validated.name),
+        FieldChange(TransactionFields.entity, id, TransactionFields.counterpartAccountId, null),
+      ],
+      for (final year in {for (final entry in entries) entry.draft.date.year}) ...treeChangesFor(year),
+    ]);
   }
 
   /// Modifies the manual expense or income [id].
@@ -1610,6 +1631,10 @@ class TransactionQuery {
   final String? categoryName;
   final StatusFilter? status;
 }
+
+/// An expense or income to record, with the identifiers of the transaction
+/// and of its line.
+typedef NewEntry = ({String id, String lineId, EntryDraft draft});
 
 /// A line and its transaction.
 typedef LineOf = ({TransactionLine line, LedgerTransaction transaction});

@@ -686,6 +686,54 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pickDate => 'Choisir la date';
 
   @override
+  String datesPicked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dates',
+      one: 'Une date',
+      zero: 'Touchez les dates à retenir',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get entrySeveralDates => 'Plusieurs dates';
+
+  @override
+  String get entryDatesTitle => 'Dates';
+
+  @override
+  String get entryDatesHint =>
+      'Une transaction par date, identiques pour le reste. Un montant laissé vide est celui saisi plus haut.';
+
+  @override
+  String get entryDatesEdit => 'Modifier les dates';
+
+  @override
+  String get entryDateRemove => 'Retirer la date';
+
+  @override
+  String entryDatesTotal(String amount) {
+    return 'Total : $amount';
+  }
+
+  @override
+  String entryDatesSave(int count) {
+    return 'Enregistrer $count transactions';
+  }
+
+  @override
+  String entryDatesSaved(int count) {
+    return '$count transactions enregistrées.';
+  }
+
+  @override
+  String entryDatesNoCategory(String name, int year) {
+    return 'La catégorie « $name » n\'est pas disponible en $year : ajoutez-la dans Plus › Catégories, ou retirez les dates de cette année.';
+  }
+
+  @override
   String get directionInflow => 'Entrée';
 
   @override
@@ -1662,7 +1710,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get taskUnusableRulesHint => 'Leur catégorie ou leur compte n\'est plus utilisable : modifiez-les.';
 
   @override
-  String get transactionsSearch => 'Rechercher';
+  String get search => 'Rechercher';
+
+  @override
+  String get searchClear => 'Effacer la recherche';
+
+  @override
+  String get transactionsShowFilters => 'Afficher les filtres';
+
+  @override
+  String get transactionsHideFilters => 'Masquer les filtres';
 
   @override
   String get transactionsAllMonths => 'Tous les mois';
@@ -2320,6 +2377,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucune dette. Une dette compte dans la fortune du jour de l\'événement à la veille de son remboursement. Elle peut aussi naître d\'une transaction, depuis l\'écran de celle-ci.';
 
   @override
+  String get debtsNotFound => 'Aucune dette trouvée.';
+
+  @override
+  String get debtsMenuHint => 'Ce qu\'on me doit, ce que je dois, et ce qui est remboursé.';
+
+  @override
   String get debtsOpen => 'Ouvertes';
 
   @override
@@ -2333,6 +2396,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get debtsNet => 'Net, dans la fortune';
+
+  @override
+  String get debtsNetFound => 'Net des dettes trouvées';
 
   @override
   String get debtNew => 'Nouvelle dette';

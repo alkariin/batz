@@ -59,6 +59,32 @@ void main() {
     expect((ledger.debts['d']!.basisPoints, debt().basisPoints), (5000, 10000), reason: '100 % by default');
   });
 
+  test('a search keeps the debts that hold every word, in the person, the description, the amount or the total, and '
+      'the totals can be theirs', () async {
+    final today = d(2026, 3, 20);
+    await create('a', debt(amount: 20000, basisPoints: 5000, description: 'Souper à Zürich'), today: today);
+    await create(
+      'b',
+      debt(person: 'Camille Exemple', amount: 3000, direction: DebtDirection.iOwe),
+      today: today,
+    );
+    final ledger = await create('c', debt(amount: 1500, repaid: true, received: today), today: today);
+    List<String> search(String text) => [for (final debt in ledger.searchDebts(text)) debt.id];
+    expect(search(''), ['a', 'b', 'c'], reason: 'the order of the table');
+    expect(search('  '), hasLength(3));
+    expect(search('ALEX  modele'), ['a', 'c'], reason: 'without case or accents');
+    expect(search('alex zurich'), ['a']);
+    expect(search('alex camille'), isEmpty);
+    expect(search('200.00'), ['a'], reason: 'the amount');
+    expect(search('100.00'), ['a'], reason: 'the total');
+    expect(ledger.debtTotalsAt(today), const DebtTotals(owedToMe: 10000, iOwe: 3000));
+    expect(
+      ledger.debtTotalsAt(today, among: ledger.searchDebts('alex')),
+      const DebtTotals(owedToMe: 10000, iOwe: 0),
+      reason: 'a debt repaid no longer counts',
+    );
+  });
+
   test('a debt counts from the day of its event, or of its entry, to the day before its receipt, or before the day it '
       'was checked; unchecked, it counts again', () async {
     await create('event', debt(amount: 10000, event: d(2026, 3, 10)), today: d(2026, 3, 20));

@@ -146,12 +146,32 @@ void main() {
     expect(find.descendant(of: tile, matching: find.text('-300.00')), findsOneWidget);
     expect(find.descendant(of: tile, matching: find.textContaining('UBS → Espèces')), findsOneWidget);
 
-    // Seen from the arrival account, the money comes in.
+    // Seen from the arrival account, the money comes in. The filters are
+    // behind their button; the one in use stays on screen once they are
+    // hidden again.
+    expect(find.byKey(const Key('filterAccount')), findsNothing);
+    await tester.tap(find.byTooltip('Afficher les filtres'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('filterAccount')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Espèces').last);
     await tester.pumpAndSettle();
     expect(find.descendant(of: tile, matching: find.text('300.00')), findsOneWidget);
+    await tester.tap(find.byTooltip('Masquer les filtres'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('filterAccount')), findsNothing);
+    final active = find.byKey(const ValueKey('activeFilter-account'));
+    expect(find.descendant(of: active, matching: find.text('Espèces')), findsOneWidget);
+    expect(find.descendant(of: find.byType(Badge), matching: find.text('1')), findsOneWidget);
+    expect(
+      find.descendant(of: tile, matching: find.text('300.00')),
+      findsOneWidget,
+      reason: 'still filtered',
+    );
+    tester.widget<InputChip>(active).onDeleted!();
+    await tester.pumpAndSettle();
+    expect(active, findsNothing);
+    expect(find.descendant(of: tile, matching: find.text('-300.00')), findsOneWidget);
 
     await tester.tap(tile);
     await tester.pumpAndSettle();
@@ -167,6 +187,139 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Supprimer'));
     await settle(tester);
     expect(find.text('Aucune transaction.'), findsOneWidget);
+  });
+
+  testWidgets('one expense at several dates: one transaction per date, the same but for an amount', (tester) async {
+    final services = await pumpApp(tester);
+    await seed(
+      tester,
+      services,
+      (l) => l.createAccount('cash', const AccountDraft(name: 'Espèces', type: AccountType.cash)),
+    );
+    await seed(tester, services, (l) => l.createTree(2026));
+    await seed(
+      tester,
+      services,
+      (l) =>
+          l.addCategory('hair', year: 2026, name: 'Coiffeur', parentId: defaultGroupId(2026, CategoryNature.expense)),
+    );
+    await tester.runAsync(() => tester.element(find.byType(NavigationBar)).read<LedgerCubit>().load());
+    await tester.pumpAndSettle();
+
+    await newTransaction(tester, 'Dépense ou revenu');
+    await tester.enterText(find.byKey(const Key('amount')), '45');
+    await tester.enterText(find.byKey(const Key('date')), '10.03.2026');
+    await tester.pumpAndSettle();
+    await choose(tester, 'Catégorie', 'Coiffeur · dépenses');
+    await tester.enterText(find.byKey(const Key('note')), 'Payé en espèces');
+
+    // The calendar starts from the date typed and stays open.
+    await tapVisible(tester, find.byKey(const Key('severalDates')));
+    expect(tester.widget<Text>(find.byKey(const Key('shownMonth'))).data, 'mars 2026');
+    expect(tester.widget<Text>(find.byKey(const Key('datesPicked'))).data, 'Une date');
+    await tester.tap(find.byKey(const ValueKey('day-2026-03-31')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('previousMonth')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('day-2026-02-28')), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-2026-02-29')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('day-2026-02-05')));
+    await tester.tap(find.byKey(const ValueKey('day-2026-02-06')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('day-2026-02-06')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('datesPicked'))).data, '3 dates', reason: 'one unchecked');
+    // December of the year before, whose tree does not exist yet.
+    await tester.tap(find.byKey(const Key('previousMonth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('previousMonth')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('shownMonth'))).data, 'décembre 2025');
+    await tester.tap(find.byKey(const ValueKey('day-2025-12-04')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('datesConfirm')));
+    await tester.pumpAndSettle();
+
+    // What belongs to one payment is not offered.
+    for (final key in ['date', 'split', 'customPeriod', 'severalDates']) {
+      expect(find.byKey(Key(key)), findsNothing);
+    }
+    expect(tester.widget<Text>(find.byKey(const Key('entryDatesTotal'))).data, 'Total : 180.00');
+    await tapVisible(tester, find.byKey(const ValueKey('entryDateRemove-2026-03-31')));
+    await tester.enterText(find.byKey(const ValueKey('entryDateAmount-2026-02-05')), '-5');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('entryDatesTotal'))).data, 'Total : —');
+    await tapVisible(tester, find.text('Enregistrer 3 transactions'));
+    expect(find.text('Montant invalide : saisissez par exemple 45.90, sans signe.'), findsOneWidget);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('entryDateAmount-2026-02-05')), '50');
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(find.byKey(const Key('entryDatesTotal'))).data, 'Total : 140.00');
+    await tapVisible(tester, find.byKey(const Key('save')));
+    await settle(tester);
+
+    expect(find.text('3 transactions enregistrées.'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Coiffeur'), findsNWidgets(3));
+    final ledger = (await tester.runAsync(services.ledger.load))!;
+    expect(
+      [
+        for (final t in ledger.transactionList())
+          (t.date.encode(), t.amount, t.accountId, t.note, ledger.categoryOf(t)?.name),
+      ],
+      [
+        ('2026-03-10', -4500, 'cash', 'Payé en espèces', 'Coiffeur'),
+        ('2026-02-05', -5000, 'cash', 'Payé en espèces', 'Coiffeur'),
+        ('2025-12-04', -4500, 'cash', 'Payé en espèces', 'Coiffeur'),
+      ],
+    );
+  });
+
+  testWidgets('several dates brought back to one make the usual entry; a category missing in a year is said', (
+    tester,
+  ) async {
+    final services = await pumpApp(tester);
+    await seed(
+      tester,
+      services,
+      (l) => l.createAccount('cash', const AccountDraft(name: 'Espèces', type: AccountType.cash)),
+    );
+    await seed(tester, services, (l) => l.createTree(2025));
+    await seed(tester, services, (l) => l.createTree(2026));
+    await seed(
+      tester,
+      services,
+      (l) => l.addCategory('hair', year: 2026, name: 'Coiffeur', parentId: l.trees[2026]!.named('Dépenses')!.id),
+    );
+    await tester.runAsync(() => tester.element(find.byType(NavigationBar)).read<LedgerCubit>().load());
+    await tester.pumpAndSettle();
+
+    await newTransaction(tester, 'Dépense ou revenu');
+    await tester.enterText(find.byKey(const Key('amount')), '45');
+    await tester.enterText(find.byKey(const Key('date')), '10.01.2026');
+    await tester.pumpAndSettle();
+    await choose(tester, 'Catégorie', 'Coiffeur · dépenses');
+    await tapVisible(tester, find.byKey(const Key('severalDates')));
+    await tester.tap(find.byKey(const Key('previousMonth')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('day-2025-12-04')));
+    await tester.tap(find.byKey(const Key('datesConfirm')));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.byKey(const Key('save')));
+    expect(find.textContaining("La catégorie « Coiffeur » n'est pas disponible en 2025"), findsOneWidget);
+    expect((await tester.runAsync(services.ledger.load))!.transactions, isEmpty);
+    tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('entryDateAmount-2026-01-10')), '52.50');
+    await tapVisible(tester, find.byKey(const ValueKey('entryDateRemove-2025-12-04')));
+    expect(tester.widget<TextField>(find.byKey(const Key('date'))).controller!.text, '10.01.2026');
+    expect(tester.widget<TextField>(find.byKey(const Key('amount'))).controller!.text, '52.50');
+    expect(find.byKey(const Key('split')), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('save')));
+    await settle(tester);
+    final t = (await tester.runAsync(services.ledger.load))!.transactions.values.single;
+    expect((t.date.encode(), t.amount, t.line!.categoryId), ('2026-01-10', -5250, 'hair'));
   });
 
   testWidgets('an expense split between two categories, each with its amount and period, then brought back to one', (

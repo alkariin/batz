@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../components/search_field.dart';
 import '../../domain/calendar_date.dart';
 import '../../domain/ledger/ledger.dart';
 import '../../domain/ledger/transaction.dart';
@@ -8,6 +9,7 @@ import '../../helpers/formats.dart';
 import '../../l10n/app_localizations.dart';
 import '../import/import_page.dart';
 import '../ledger_cubit.dart';
+import '../monthly/monthly_widgets.dart';
 import '../validation/validation_page.dart';
 import 'entry_form_page.dart';
 import 'transaction_detail_page.dart';
@@ -15,8 +17,9 @@ import 'transaction_texts.dart';
 import 'transfer_form_page.dart';
 
 /// Transactions: the lines to validate, then the list, most recent first,
-/// with a search by text and filters by account, period (year and month),
-/// category and status.
+/// with a search by text and, behind a button, filters by account, period
+/// (year and month), category and status. While they are hidden, those in use
+/// stay on screen, each with a button that removes it.
 class TransactionsPage extends StatefulWidget {
   const TransactionsPage({super.key});
 
@@ -31,6 +34,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   int? _month;
   String? _category;
   StatusFilter? _status;
+  bool _filtersShown = false;
 
   @override
   void dispose() {
@@ -59,6 +63,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ),
         );
         final toValidate = ledger.linesToValidate.length;
+        final filters = <(String, String, VoidCallback)>[
+          if (accountId != null) ('account', ledger.accounts[accountId]!.name, () => _accountId = null),
+          if (_year case final year?) ('year', '$year', () => _year = null),
+          if (_month case final month?) ('month', fullMonthName(l, month), () => _month = null),
+          if (category != null)
+            ('category', category.isEmpty ? l.transactionsUnclassified : category, () => _category = null),
+          if (_status case final status?) ('status', statusText(l, status), () => _status = null),
+        ];
         return Scaffold(
           appBar: AppBar(
             title: Text(l.navTransactions),
@@ -94,76 +106,105 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: TextField(
-                  key: const Key('transactionsSearch'),
-                  controller: _search,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: l.transactionsSearch,
-                    isDense: true,
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(icon: const Icon(Icons.clear), onPressed: () => setState(() => _search.clear())),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 16,
+                child: Row(
                   children: [
-                    DropdownButton<String?>(
-                      key: const Key('filterAccount'),
-                      value: accountId,
-                      items: [
-                        DropdownMenuItem(child: Text(l.transactionsAllAccounts)),
-                        for (final a in ledger.sortedAccounts) DropdownMenuItem(value: a.id, child: Text(a.name)),
-                      ],
-                      onChanged: (id) => setState(() => _accountId = id),
+                    Expanded(
+                      child: SearchField(
+                        fieldKey: const Key('transactionsSearch'),
+                        controller: _search,
+                        onChanged: () => setState(() {}),
+                      ),
                     ),
-                    DropdownButton<int?>(
-                      key: const Key('filterYear'),
-                      value: _year,
-                      items: [
-                        DropdownMenuItem(child: Text(l.transactionsAllYears)),
-                        for (final y in years.reversed) DropdownMenuItem(value: y, child: Text('$y')),
-                      ],
-                      onChanged: (y) => setState(() => _year = y),
-                    ),
-                    DropdownButton<int?>(
-                      key: const Key('filterMonth'),
-                      value: _month,
-                      items: [
-                        DropdownMenuItem(child: Text(l.transactionsAllMonths)),
-                        for (var m = 1; m <= 12; m++)
-                          DropdownMenuItem(value: m, child: Text(m.toString().padLeft(2, '0'))),
-                      ],
-                      onChanged: (m) => setState(() => _month = m),
-                    ),
-                    DropdownButton<String?>(
-                      key: const Key('filterCategory'),
-                      value: category,
-                      items: [
-                        DropdownMenuItem(child: Text(l.transactionsAllCategories)),
-                        DropdownMenuItem(value: '', child: Text(l.transactionsUnclassified)),
-                        for (final name in categories) DropdownMenuItem(value: name, child: Text(name)),
-                      ],
-                      onChanged: (name) => setState(() => _category = name),
-                    ),
-                    DropdownButton<StatusFilter?>(
-                      key: const Key('filterStatus'),
-                      value: _status,
-                      items: [
-                        DropdownMenuItem(child: Text(l.transactionsAllStatuses)),
-                        for (final status in StatusFilter.values)
-                          DropdownMenuItem(value: status, child: Text(statusText(l, status))),
-                      ],
-                      onChanged: (status) => setState(() => _status = status),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      key: const Key('transactionsFilters'),
+                      tooltip: _filtersShown ? l.transactionsHideFilters : l.transactionsShowFilters,
+                      isSelected: _filtersShown,
+                      icon: Badge.count(
+                        count: filters.length,
+                        isLabelVisible: filters.isNotEmpty,
+                        child: const Icon(Icons.filter_list),
+                      ),
+                      onPressed: () => setState(() => _filtersShown = !_filtersShown),
                     ),
                   ],
                 ),
               ),
+              if (!_filtersShown && filters.isNotEmpty)
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (name, label, clear) in filters)
+                        InputChip(
+                          key: ValueKey('activeFilter-$name'),
+                          label: Text(label),
+                          onPressed: () => setState(() => _filtersShown = true),
+                          onDeleted: () => setState(clear),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_filtersShown)
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 16,
+                    children: [
+                      DropdownButton<String?>(
+                        key: const Key('filterAccount'),
+                        value: accountId,
+                        items: [
+                          DropdownMenuItem(child: Text(l.transactionsAllAccounts)),
+                          for (final a in ledger.sortedAccounts) DropdownMenuItem(value: a.id, child: Text(a.name)),
+                        ],
+                        onChanged: (id) => setState(() => _accountId = id),
+                      ),
+                      DropdownButton<int?>(
+                        key: const Key('filterYear'),
+                        value: _year,
+                        items: [
+                          DropdownMenuItem(child: Text(l.transactionsAllYears)),
+                          for (final y in years.reversed) DropdownMenuItem(value: y, child: Text('$y')),
+                        ],
+                        onChanged: (y) => setState(() => _year = y),
+                      ),
+                      DropdownButton<int?>(
+                        key: const Key('filterMonth'),
+                        value: _month,
+                        items: [
+                          DropdownMenuItem(child: Text(l.transactionsAllMonths)),
+                          for (var m = 1; m <= 12; m++)
+                            DropdownMenuItem(value: m, child: Text(m.toString().padLeft(2, '0'))),
+                        ],
+                        onChanged: (m) => setState(() => _month = m),
+                      ),
+                      DropdownButton<String?>(
+                        key: const Key('filterCategory'),
+                        value: category,
+                        items: [
+                          DropdownMenuItem(child: Text(l.transactionsAllCategories)),
+                          DropdownMenuItem(value: '', child: Text(l.transactionsUnclassified)),
+                          for (final name in categories) DropdownMenuItem(value: name, child: Text(name)),
+                        ],
+                        onChanged: (name) => setState(() => _category = name),
+                      ),
+                      DropdownButton<StatusFilter?>(
+                        key: const Key('filterStatus'),
+                        value: _status,
+                        items: [
+                          DropdownMenuItem(child: Text(l.transactionsAllStatuses)),
+                          for (final status in StatusFilter.values)
+                            DropdownMenuItem(value: status, child: Text(statusText(l, status))),
+                        ],
+                        onChanged: (status) => setState(() => _status = status),
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: list.isEmpty
                     ? Center(child: Text(l.transactionsEmpty))

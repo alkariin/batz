@@ -6,6 +6,7 @@ import 'ledger.dart';
 import 'ledger_exception.dart';
 import 'redistribution.dart';
 import 'refund.dart';
+import 'rule.dart';
 import 'transaction.dart';
 
 /// Journal entity and fields of a debt: a table of its own, which a
@@ -207,6 +208,29 @@ extension DebtOperations on Ledger {
       return byPerson != 0 ? byPerson : a.id.compareTo(b.id);
     });
 
+  /// The debts that hold every word of [text], in the order of
+  /// [sortedDebts]: in the person, the description, the amount or the total,
+  /// without case or accents, as [search] does for the transactions.
+  List<Debt> searchDebts(String text) {
+    final words = normalizeText(text).split(' ').where((w) => w.isNotEmpty).toList();
+    bool matches(Debt debt) {
+      final haystack = normalizeText(
+        [
+          debt.person,
+          debt.description,
+          Ledger.amountSearchText(debt.amount),
+          Ledger.amountSearchText(debt.total),
+        ].join(' '),
+      );
+      return words.every(haystack.contains);
+    }
+
+    return [
+      for (final debt in sortedDebts)
+        if (matches(debt)) debt,
+    ];
+  }
+
   /// The signed sum of the debts that count at the end of [date]: what the
   /// line « Dettes » of the wealth shows, whether a debts account exists
   /// or not.
@@ -214,10 +238,10 @@ extension DebtOperations on Ledger {
       debts.values.fold(0, (sum, debt) => debt.countsAt(date) ? sum + debt.signedTotal : sum);
 
   /// The totals « on me doit » and « je dois » of the debts that count at
-  /// the end of [date].
-  DebtTotals debtTotalsAt(CalendarDate date) {
+  /// the end of [date], or of those [among] a part of them.
+  DebtTotals debtTotalsAt(CalendarDate date, {Iterable<Debt>? among}) {
     var owedToMe = 0, iOwe = 0;
-    for (final debt in debts.values) {
+    for (final debt in among ?? debts.values) {
       if (!debt.countsAt(date)) continue;
       if (debt.direction == DebtDirection.owedToMe) {
         owedToMe += debt.total;

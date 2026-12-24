@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../l10n/app_localizations.dart';
 import '../accounts/accounts_page.dart';
 import '../categories/categories_page.dart';
+import '../debts/debts_page.dart';
 import '../export/export_page.dart';
 import '../modules/insurances_page.dart';
 import '../modules/electricity_page.dart';
@@ -16,7 +17,8 @@ import '../server/server_cubit.dart';
 import '../server/server_page.dart';
 import '../../version.dart';
 
-/// « Plus »: the analyses (the modules), the subscriptions, then the settings.
+/// « Plus »: the analyses (the modules), the debts, the subscriptions and the
+/// insurances, then the settings.
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
 
@@ -61,6 +63,14 @@ class MorePage extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ElectricityPage())),
           ),
           const Divider(),
+          ListTile(
+            key: const Key('moreDebts'),
+            leading: const Icon(Icons.handshake_outlined),
+            title: Text(l.debtsTitle),
+            subtitle: Text(l.debtsMenuHint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DebtsPage())),
+          ),
           ListTile(
             key: const Key('moreSubscriptions'),
             leading: const Icon(Icons.autorenew),

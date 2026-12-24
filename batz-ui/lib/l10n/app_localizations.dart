@@ -1248,6 +1248,66 @@ abstract class AppLocalizations {
   /// **'Choisir la date'**
   String get pickDate;
 
+  /// No description provided for @datesPicked.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{Touchez les dates à retenir} =1{Une date} other{{count} dates}}'**
+  String datesPicked(int count);
+
+  /// No description provided for @entrySeveralDates.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plusieurs dates'**
+  String get entrySeveralDates;
+
+  /// No description provided for @entryDatesTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dates'**
+  String get entryDatesTitle;
+
+  /// No description provided for @entryDatesHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une transaction par date, identiques pour le reste. Un montant laissé vide est celui saisi plus haut.'**
+  String get entryDatesHint;
+
+  /// No description provided for @entryDatesEdit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier les dates'**
+  String get entryDatesEdit;
+
+  /// No description provided for @entryDateRemove.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer la date'**
+  String get entryDateRemove;
+
+  /// No description provided for @entryDatesTotal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Total : {amount}'**
+  String entryDatesTotal(String amount);
+
+  /// No description provided for @entryDatesSave.
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrer {count} transactions'**
+  String entryDatesSave(int count);
+
+  /// No description provided for @entryDatesSaved.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count} transactions enregistrées.'**
+  String entryDatesSaved(int count);
+
+  /// No description provided for @entryDatesNoCategory.
+  ///
+  /// In fr, this message translates to:
+  /// **'La catégorie « {name} » n\'est pas disponible en {year} : ajoutez-la dans Plus › Catégories, ou retirez les dates de cette année.'**
+  String entryDatesNoCategory(String name, int year);
+
   /// No description provided for @directionInflow.
   ///
   /// In fr, this message translates to:
@@ -2784,11 +2844,29 @@ abstract class AppLocalizations {
   /// **'Leur catégorie ou leur compte n\'est plus utilisable : modifiez-les.'**
   String get taskUnusableRulesHint;
 
-  /// No description provided for @transactionsSearch.
+  /// No description provided for @search.
   ///
   /// In fr, this message translates to:
   /// **'Rechercher'**
-  String get transactionsSearch;
+  String get search;
+
+  /// No description provided for @searchClear.
+  ///
+  /// In fr, this message translates to:
+  /// **'Effacer la recherche'**
+  String get searchClear;
+
+  /// No description provided for @transactionsShowFilters.
+  ///
+  /// In fr, this message translates to:
+  /// **'Afficher les filtres'**
+  String get transactionsShowFilters;
+
+  /// No description provided for @transactionsHideFilters.
+  ///
+  /// In fr, this message translates to:
+  /// **'Masquer les filtres'**
+  String get transactionsHideFilters;
 
   /// No description provided for @transactionsAllMonths.
   ///
@@ -3840,6 +3918,18 @@ abstract class AppLocalizations {
   /// **'Aucune dette. Une dette compte dans la fortune du jour de l\'événement à la veille de son remboursement. Elle peut aussi naître d\'une transaction, depuis l\'écran de celle-ci.'**
   String get debtsEmpty;
 
+  /// No description provided for @debtsNotFound.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune dette trouvée.'**
+  String get debtsNotFound;
+
+  /// No description provided for @debtsMenuHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce qu\'on me doit, ce que je dois, et ce qui est remboursé.'**
+  String get debtsMenuHint;
+
   /// No description provided for @debtsOpen.
   ///
   /// In fr, this message translates to:
@@ -3869,6 +3959,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Net, dans la fortune'**
   String get debtsNet;
+
+  /// No description provided for @debtsNetFound.
+  ///
+  /// In fr, this message translates to:
+  /// **'Net des dettes trouvées'**
+  String get debtsNetFound;
 
   /// No description provided for @debtNew.
   ///

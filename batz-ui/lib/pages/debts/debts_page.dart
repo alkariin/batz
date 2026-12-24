@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../components/date_field.dart';
+import '../../components/search_field.dart';
 import '../../domain/calendar_date.dart';
 import '../../domain/ids.dart';
 import '../../domain/journal/journal_entry.dart';
@@ -14,13 +15,27 @@ import '../ledger_cubit.dart';
 import '../ledger_texts.dart';
 import 'debt_form_page.dart';
 
-/// The debts table, from « Fortune »: the debts not repaid first, each
-/// with its person, its direction, its total and its dates; the totals «
-/// on me doit », « je dois » and net of the debts that count today, which
-/// is the line « Dettes » of the wealth. A debt is checked as repaid,
-/// unchecked, split, deleted.
-class DebtsPage extends StatelessWidget {
+/// The debts table, from « Fortune » and « Plus »: the debts not repaid
+/// first, each with its person, its direction, its total and its dates; the
+/// totals « on me doit », « je dois » and net of the debts that count today,
+/// which is the line « Dettes » of the wealth. A search keeps the debts of a
+/// person, a description or an amount, and their totals. A debt is checked as
+/// repaid, unchecked, split, deleted.
+class DebtsPage extends StatefulWidget {
   const DebtsPage({super.key});
+
+  @override
+  State<DebtsPage> createState() => _DebtsPageState();
+}
+
+class _DebtsPageState extends State<DebtsPage> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   static String direction(AppLocalizations l, DebtDirection direction) => switch (direction) {
     DebtDirection.owedToMe => l.debtOwedToMe,
@@ -90,8 +105,9 @@ class DebtsPage extends StatelessWidget {
     final theme = Theme.of(context);
     final ledger = context.watch<LedgerCubit>().state.ledger;
     final today = context.read<AppServices>().today();
-    final debts = ledger.sortedDebts;
-    final totals = ledger.debtTotalsAt(today);
+    final searching = _search.text.trim().isNotEmpty;
+    final debts = ledger.searchDebts(_search.text);
+    final totals = ledger.debtTotalsAt(today, among: debts);
     final open = debts.where((d) => !d.repaid).toList(), repaid = debts.where((d) => d.repaid).toList();
 
     Widget tile(Debt debt) {
@@ -153,32 +169,51 @@ class DebtsPage extends StatelessWidget {
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DebtFormPage())),
         child: const Icon(Icons.add),
       ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 88),
+      body: Column(
         children: [
-          Card(
-            margin: const EdgeInsets.all(16),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  total('debtsOwedToMe', l.debtsOwedToMe, totals.owedToMe),
-                  total('debtsIOwe', l.debtsIOwe, totals.iOwe),
-                  const Divider(),
-                  total('debtsNet', l.debtsNet, totals.net, strong: true),
-                ],
+          if (ledger.debts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SearchField(
+                fieldKey: const Key('debtsSearch'),
+                controller: _search,
+                onChanged: () => setState(() {}),
               ),
             ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 88),
+              children: [
+                Card(
+                  margin: const EdgeInsets.all(16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        total('debtsOwedToMe', l.debtsOwedToMe, totals.owedToMe),
+                        total('debtsIOwe', l.debtsIOwe, totals.iOwe),
+                        const Divider(),
+                        total('debtsNet', searching ? l.debtsNetFound : l.debtsNet, totals.net, strong: true),
+                      ],
+                    ),
+                  ),
+                ),
+                if (debts.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(ledger.debts.isEmpty ? l.debtsEmpty : l.debtsNotFound),
+                  ),
+                if (open.isNotEmpty) ...[
+                  ListTile(dense: true, title: Text(l.debtsOpen, style: theme.textTheme.titleSmall)),
+                  for (final debt in open) tile(debt),
+                ],
+                if (repaid.isNotEmpty) ...[
+                  ListTile(dense: true, title: Text(l.debtsRepaid, style: theme.textTheme.titleSmall)),
+                  for (final debt in repaid) tile(debt),
+                ],
+              ],
+            ),
           ),
-          if (debts.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(l.debtsEmpty)),
-          if (open.isNotEmpty) ...[
-            ListTile(dense: true, title: Text(l.debtsOpen, style: theme.textTheme.titleSmall)),
-            for (final debt in open) tile(debt),
-          ],
-          if (repaid.isNotEmpty) ...[
-            ListTile(dense: true, title: Text(l.debtsRepaid, style: theme.textTheme.titleSmall)),
-            for (final debt in repaid) tile(debt),
-          ],
         ],
       ),
     );

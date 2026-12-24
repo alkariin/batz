@@ -15,7 +15,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/services.dart';
-import '../accounts/accounts_page_test.dart' show settle;
+import '../accounts/accounts_page_test.dart' show settle, tapInList;
 
 void main() {
   late AppServices services;
@@ -175,6 +175,51 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await settle(tester);
     expect(text(tester, 'wealthDebts'), '-80.00');
+  });
+
+  testWidgets('from « Plus », a search keeps the debts of one person, with their totals', (tester) async {
+    await start(tester);
+    await tester.runAsync(() async {
+      for (final (id, person, amount, direction, repaid) in [
+        ('a1', 'Alex Modèle', 4000, DebtDirection.owedToMe, false),
+        ('a2', 'Alex Modèle', 1500, DebtDirection.owedToMe, true),
+        ('c', 'Camille Exemple', 2500, DebtDirection.iOwe, false),
+      ]) {
+        final ledger = await services.ledger.load();
+        await services.ledger.write(
+          ledger.createDebt(
+            id,
+            DebtDraft(direction: direction, person: person, amount: amount, repaid: repaid),
+            today: today,
+          ),
+        );
+      }
+    });
+    unawaited(tester.element(find.byType(AppShell)).read<LedgerCubit>().load());
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Plus')));
+    await settle(tester);
+    await tapInList(tester, find.byKey(const Key('moreDebts')));
+    await settle(tester);
+    expect(find.byType(DebtsPage), findsOneWidget);
+    expect(text(tester, 'debtsNet'), '15.00');
+    expect(find.text('Net, dans la fortune'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('debtsSearch')), 'modele');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('debt-a1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('debt-a2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('debt-c')), findsNothing);
+    expect(text(tester, 'debtsNet'), '40.00');
+    expect(find.text('Net des dettes trouvées'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('debtsSearch')), 'personne');
+    await tester.pumpAndSettle();
+    expect(find.text('Aucune dette trouvée.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Effacer la recherche'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('debt-c')), findsOneWidget);
+    expect(text(tester, 'debtsNet'), '15.00');
   });
 
   testWidgets('a debt created from a dinner paid for two, then repaid by the transfer of the friend: the repayment '

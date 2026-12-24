@@ -82,6 +82,23 @@ propose a transfer counts nowhere, like any transfer.
 | Paid this year for other years | 1'400 | 0 |
 | Paid in other years for this year | 0 | 1'400 |
 
+### One entry at several dates
+
+« Plusieurs dates », on a new manual expense or income, records the same
+entry at several dates: the haircuts of the year paid in cash, entered at
+once. The dates are checked on a calendar that stays open from month to
+month; each becomes a transaction of its own, with the account, category,
+description and note of the form, modified or deleted alone afterwards.
+
+- The **amount** is that of the form, unless one is typed on the date.
+- The **period** of each transaction is its payment date. A split, a period
+  of its own or a refund belongs to one payment: neither is offered with
+  several dates, nor several dates with them.
+- In **another year**, the category is the one of the same name in the tree
+  of that year, created if needed as for any first transaction of a year;
+  without one, nothing is recorded and the year is named.
+- All the transactions are written by one modification: all of them, or none.
+
 ### Split transactions
 
 « Ventiler », on a manual expense or income and on an imported line being
@@ -381,6 +398,10 @@ repaid; the app also records the days it was entered and checked.
 
 - **Total**: amount × percentage, rounded to the cent (200.00 at 50 % is
   100.00).
+- **Search**: the table, opened from « Fortune » or from « Plus », keeps the
+  debts that hold every word typed, in the person, the description, the amount
+  or the total, without case or accents. The totals above it are then those of
+  the debts found.
 - **When it counts**: from the day of the event (failing that, the day it was
   entered) to the day before its receipt (failing that, the day before it
   was checked as repaid); not repaid, from its start on. Checking proposes

@@ -218,6 +218,8 @@ void main() {
       (l) => l.createRule('bread', const RuleDraft(year: 2026, lines: ['boulangerie'], targetCategoryId: 'food')),
     );
     await settle(tester);
+    await tester.tap(find.byKey(const Key('transactionsFilters')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('filterStatus')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Proposée').last);

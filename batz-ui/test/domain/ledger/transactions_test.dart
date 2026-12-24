@@ -2,6 +2,7 @@ import 'package:batz/domain/calendar_date.dart';
 import 'package:batz/domain/journal/hlc.dart';
 import 'package:batz/domain/journal/journal_entry.dart';
 import 'package:batz/domain/ledger/category.dart';
+import 'package:batz/domain/ledger/ledger.dart';
 import 'package:batz/domain/ledger/ledger_exception.dart';
 import 'package:batz/domain/ledger/transaction.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,6 +61,63 @@ void main() {
         },
       );
       expect(l.transactions['refund']!.amount, 1000);
+    });
+
+    test('several entries are recorded by one modification, each as if alone; the tree of a year without one is '
+        'created once', () async {
+      var l = await h.ledger();
+      final next = l.sameCategoryIn(2027, 'food', from: 2026);
+      expect(next, l.treeOrPreview(2027).named('Nourriture')!.id);
+      NewEntry at(String id, EntryDraft draft) => (id: id, lineId: '$id-line', draft: draft);
+      final modification = l.recordEntries([
+        at('a', entry(date: d(2026, 3, 2), cents: 4500, description: 'Coiffeur')),
+        at('b', entry(date: d(2026, 6, 9), cents: 5000, description: 'Coiffeur')),
+        at('c', entry(date: d(2027, 1, 8), cents: 4500, category: next!, description: 'Coiffeur')),
+        at('d', entry(date: d(2027, 2, 8), cents: 4500, category: next, description: 'Coiffeur')),
+      ]);
+      l = await h.apply((_) => modification);
+      expect(
+        [for (final t in l.transactionList().reversed) (t.id, t.date, t.amount, t.isValidated, l.categoryOf(t)?.name)],
+        [
+          ('a', d(2026, 3, 2), -4500, true, 'Nourriture'),
+          ('b', d(2026, 6, 9), -5000, true, 'Nourriture'),
+          ('c', d(2027, 1, 8), -4500, true, 'Nourriture'),
+          ('d', d(2027, 2, 8), -4500, true, 'Nourriture'),
+        ],
+      );
+      expect(l.transactions['b']!.line!.periodStart, d(2026, 6, 9), reason: 'the period is the payment date');
+      expect(l.yearsWithTree, [2026, 2027]);
+    });
+
+    test('one entry refused, none is recorded', () async {
+      final l = await h.ledger();
+      expect(
+        () => l.recordEntries([
+          (id: 'a', lineId: 'a-line', draft: entry()),
+          (id: 'b', lineId: 'b-line', draft: entry(cents: 0)),
+        ]),
+        refusedWith(LedgerError.amountRequired),
+      );
+      expect(
+        () => l.recordEntries([
+          (id: 'a', lineId: 'a-line', draft: entry()),
+          (id: 'b', lineId: 'b-line', draft: entry(account: 'bank')),
+        ]),
+        refusedWith(LedgerError.detailedAccountManual),
+      );
+    });
+
+    test('the category of another year is the one of the same name, if it can hold transactions', () async {
+      await h.apply((l) => l.createTree(2027));
+      var l = await h.ledger();
+      final food = l.trees[2027]!.named('Nourriture')!.id;
+      expect(l.sameCategoryIn(2027, 'food', from: 2026), food);
+      expect(l.sameCategoryIn(2026, food, from: 2027), 'food');
+      expect(l.sameCategoryIn(2026, 'food', from: 2026), 'food');
+      expect(l.sameCategoryIn(2026, 'housing', from: 2026), isNull, reason: 'it has children');
+      expect(l.sameCategoryIn(2027, null, from: 2026), isNull);
+      l = await h.apply((l) => l.renameCategory(food, 'Courses'));
+      expect(l.sameCategoryIn(2027, 'food', from: 2026), isNull);
     });
 
     test('a manual entry on the detailed account is refused', () async {
