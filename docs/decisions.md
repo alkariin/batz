@@ -246,6 +246,8 @@ to it would be counted again when the statement showing the deposit is
 imported. A debts account refuses manual expenses and incomes (it changes
 only through the debts table) but accepts transfers: a pure loan is a
 transfer to, then from, « Dettes ». Neither takes a declared balance.
+A prior year relaxes this for a detailed account before its first statement:
+expenses, incomes and balances, never transfers.
 Imported lines refuse manual changes, even if import was disabled since.
 
 ### Category trees
@@ -275,6 +277,22 @@ amount. The ledger keeps lines largest first: the first, the main line,
 gives the type; an imported line keeps `<transaction>-line` for its first
 line. A refund line holds one link, so a refund is never split and
 attaching one deletes its other lines. Rules never propose a split.
+
+### Prior years: the year is marked, not an account
+
+An « Old » account for the payments before batz was considered: it would
+have kept the wealth right, but not said which account paid, and left 2025
+showing a handful of payments as if they were its whole result. Marking the
+year answers both: its transactions stop counting where its totals and its
+balance sheet are entered (`Ledger.movesBalances`, `YearViews._place`), and
+keep the only effect wanted, their shares in the years after. The imported
+lines of a prior year still move the balances: the statements include them.
+
+The balance sheet reuses declared balances rather than an entity of its own,
+so accounts, curve and table need no other rule. On a detailed account the
+statement wins over a balance of a prior year, whichever came first: both
+orders of import and entry, on two devices, give the same wealth. Its table
+is the only one with a remainder: nothing else can be computed from totals.
 
 ## Computed views
 

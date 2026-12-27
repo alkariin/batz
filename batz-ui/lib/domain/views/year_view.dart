@@ -131,6 +131,7 @@ class YearView {
     required this.kind,
     required this.tree,
     required this.isPreview,
+    this.isPrior = false,
     required Map<String, MonthlyAmounts> categories,
     required Map<CategoryNature, MonthlyAmounts> toClassify,
     required this.unclassified,
@@ -155,6 +156,11 @@ class YearView {
 
   /// Whether [tree] is the copy to come rather than a tree written.
   final bool isPreview;
+
+  /// Whether the year is a prior year: its amounts are the totals entered
+  /// for its categories, the same in both views, and its transactions do not
+  /// count in it. A total has no month: it is held by December.
+  final bool isPrior;
 
   /// The amounts of each category of [tree]: for a category without
   /// children, what is classified in it, before redistribution; for a
@@ -635,11 +641,13 @@ class YearViews {
       if (flow.start.year == own && flow.end.year == own && flow.paid.year == own) continue;
       final targets = <int, _Target>{};
       _Target target(int year) => targets.putIfAbsent(year, () => _target(flow, year, treeOf(year)!));
+      // A prior year shows its totals: what falls in it asks nothing.
+      bool asks(int year) => year != own && year >= first && !ledger.isPriorYear(year) && target(year) is _ToClassify;
       for (final (year, _, cents) in flow.shares) {
-        if (year != own && year >= first && target(year) is _ToClassify) add(flow, year, cents, 0);
+        if (asks(year)) add(flow, year, cents, 0);
       }
       final paid = flow.paid.year;
-      if (paid != own && paid >= first && target(paid) is _ToClassify) add(flow, paid, 0, flow.amount);
+      if (asks(paid)) add(flow, paid, 0, flow.amount);
     }
     final result = [
       for (final MapEntry(key: key, value: shares) in groups.entries)
@@ -669,13 +677,14 @@ class YearViews {
   final _sameName = <(String, int), String?>{};
 
   /// Gives every amount that falls in [year] in the view [kind] to [sink],
-  /// with its target and its month.
+  /// with its target and its month. None in a prior year.
   void _place(
     int year,
     ViewKind kind,
     CategoryTree tree,
     void Function(ViewLine flow, _Target target, int month, int cents) sink,
   ) {
+    if (ledger.isPriorYear(year)) return;
     for (final flow in _flows) {
       if (flow.origin == null) {
         // Unclassified: at the payment date in both views.
@@ -698,6 +707,7 @@ class YearViews {
   YearView? _build(int year, ViewKind kind) {
     final tree = treeOf(year);
     if (tree == null) return null;
+    if (ledger.isPriorYear(year)) return _buildPrior(year, kind, tree);
     final own = {for (final id in tree.byId.keys) id: List.filled(12, 0)};
     final toClassify = {for (final nature in CategoryNature.values) nature: List.filled(12, 0)};
     final unclassified = List.filled(12, 0);
@@ -840,6 +850,39 @@ class YearViews {
         for (final rule in rules)
           if (problems[rule.id] case final problem?) InapplicableRedistribution(rule, problem),
       ],
+    );
+  }
+
+  /// The view of a prior year: the totals entered for its categories.
+  YearView _buildPrior(int year, ViewKind kind, CategoryTree tree) {
+    final totals = <String, int>{};
+    int sum(String id) => totals.putIfAbsent(
+      id,
+      () => tree.childrenOf(id).fold(ledger.priorYearTotals[id]?.amount ?? 0, (total, c) => total + sum(c.id)),
+    );
+    MonthlyAmounts held(int total) => MonthlyAmounts([...List.filled(11, 0), total]);
+    MonthlyAmounts natureTotal(CategoryNature nature) => held(
+      [
+        for (final root in tree.roots)
+          if (root.nature == nature) sum(root.id),
+      ].fold(0, (a, b) => a + b),
+    );
+    return YearView._(
+      year: year,
+      kind: kind,
+      tree: tree,
+      isPreview: false,
+      isPrior: true,
+      categories: {for (final id in tree.byId.keys) id: held(sum(id))},
+      toClassify: {for (final nature in CategoryNature.values) nature: MonthlyAmounts.zero},
+      unclassified: MonthlyAmounts.zero,
+      income: natureTotal(CategoryNature.income),
+      expenses: natureTotal(CategoryNature.expense),
+      paidForOtherYears: 0,
+      paidInOtherYears: 0,
+      linesToValidate: 0,
+      redistributions: const [],
+      inapplicable: const [],
     );
   }
 }

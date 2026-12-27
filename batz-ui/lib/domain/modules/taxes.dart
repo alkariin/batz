@@ -206,6 +206,9 @@ extension TaxOperations on Ledger {
     final category = moduleCategory(ModuleKind.taxes, year);
     final paid = category == null
         ? null
+        // A prior year has a total, and no line.
+        : isPriorYear(year)
+        ? -(views.of(year, ViewKind.economic)?.totalOf(category.id) ?? 0)
         : -views.linesIn(year, ViewKind.economic, category.id).fold(0, (sum, l) => sum + l.total);
     return TaxYearResult(
       year: year,

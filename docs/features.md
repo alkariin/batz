@@ -281,6 +281,48 @@ come writes the tree in the same modification. A line to validate can be
 asked about too, under the identifier its line will have once validated; the
 shares of an attached refund follow the expense's answers.
 
+## Prior years
+
+The years before batz, known by their result and their balance sheet rather
+than by their transactions: « Plus › Années précédentes ». Only a year that
+is over can be one. Code: `prior_year.dart` in `batz-ui/lib/domain/ledger/`,
+screens in `batz-ui/lib/pages/prior_years/`.
+
+- **Result**: one total per category without children, over the whole year.
+  « Année » shows these totals and nothing else, the same in both views,
+  without months, offsets nor redistribution. The transactions of the year
+  and the shares that fall in it do not count there, and ask no question.
+  The tree of the year is the copy every year receives; its categories are
+  changed without touching the other years. A category with a total takes no
+  child, and loses its total when it is deleted.
+- **Balance sheet**: the balance of each account on 31 December, an ordinary
+  [declared balance](#balance-of-an-account). A detailed account accepts one
+  in a prior year, before the day the first of its statements opens on; from
+  that day on the statements give it, and replace a balance entered before
+  they were imported.
+- **Payments that concern the years after**: an expense or an income typed
+  in a prior year moves no balance and adds nothing to the totals; it only
+  leaves its shares to the years after, in their economic view and their
+  period offsets. It can be typed on a detailed account, before its first
+  statement; a transfer cannot. The lines of a statement dated in a prior
+  year keep moving the balances, which the bank printed with them.
+- **No effect on the current year**: its cash-flow view never changes, its
+  economic view only by the shares of these payments. A balance on 31
+  December changes no balance known later. It does make an account first
+  declared during the current year known from its start: its « Comptes
+  ajoutés » becomes a wealth at the start and a variation.
+- **Taken back**, a prior year becomes an ordinary year: its totals are
+  erased, with the balances a statement replaced; the rest stays and counts
+  again. It is refused while a detailed account holds payments typed by
+  hand.
+
+**Example.** On 27.12.2026, the private account (detailed, first statement
+from 1.1.2026) paid 120.00 on 15.11.2025 for 15.11.2025 – 14.11.2026. 2025
+is made a prior year and the payment typed in it, on the private account.
+The wealth and the cash-flow view of 2026 do not change; the economic view
+of 2026 gains 104.67 of expenses, and its « Décalages de période » the
+opposite.
+
 ## Wealth
 
 How the net wealth evolves: the « Fortune » screen, the screen of an account
@@ -302,25 +344,27 @@ The *points* of an account are the balances it is known to hold:
   statement, the day before it starts** (31.12.2025 for a statement starting
   on 1.1.2026; for a Neon export, the balance typed at the first import less
   its lines, the day before its first line). A detailed account enters the
-  wealth that way; no balance is declared on it.
+  wealth that way; no balance is declared on it, except in a
+  [prior year](#prior-years).
 
 A debts account has no point (the debts table counts instead), nor has an
 account that no longer exists. A balance is refused, with its reason, on an
-unknown account, a detailed account or a debts account, and for a date
-after today. An archived account accepts one: it stays in the wealth with
-its last balance, and a balance of 0 takes it out. An account with declared
-balances is archived rather than deleted.
+unknown account, a detailed account (but in a prior year) or a debts account,
+and for a date after today. An archived account accepts one: it stays in the
+wealth with its last balance, and a balance of 0 takes it out. An account with
+declared balances is archived rather than deleted.
 
-The *movements* of an account are the amount of each transaction on it and
-the opposite of each transfer of which it is the counterpart, validated or
-proposed (a line to validate whose rules propose a transfer counts as that
-transfer), except a transfer between two detailed accounts paired with its
-other side: each of its two lines counts on its own account only
-([transfers between imported accounts](#transfers-between-imported-accounts)). Before the first point, the account is not in the wealth. After
-it, the **balance at a date** is the last point at or before that date plus
-the movements dated after that point, up to the date included: a movement
-of the day of a point is part of that point. The wealth, the curve and the
-table all use this one calculation.
+The *movements* of an account are the amount of each transaction on it and the
+opposite of each transfer of which it is the counterpart, validated or proposed
+(a line to validate whose rules propose a transfer counts as that transfer),
+except what is typed by hand in a [prior year](#prior-years), and except a
+transfer between two detailed accounts paired with its other side: each of its
+two lines counts on its own account only ([transfers between imported
+accounts](#transfers-between-imported-accounts)). Before the first point, the
+account is not in the wealth. After it, the **balance at a date** is the last
+point at or before that date plus the movements dated after that point, up to
+the date included: a movement of the day of a point is part of that point. The
+wealth, the curve and the table all use this one calculation.
 
 ### Transfers between imported accounts
 
@@ -463,6 +507,13 @@ They do because the movements of a year add up to the cash-flow result plus
 « Non classé », and each falls on an account of the wealth, on a debts
 account (taken out by the line of the debts, which counts the debt instead)
 or outside the wealth (« Hors fortune »).
+
+A [prior year](#prior-years) has its own table, with the one line that is a
+remainder, since its transactions are unknown: « Résultat saisi », « Comptes
+ajoutés », « Variation des dettes ouvertes » (the change of the open debts),
+« Autres variations » (what these do not explain), and the variation. While
+no balance is known at the end of the year before, it shows the result and
+the wealth at the end of the year only.
 
 A year before the first category tree has no annual view: its three results
 are zero, its « Non classé » holds every payment of the year outside
@@ -639,8 +690,9 @@ decimals at most, 100 by default; marginal rate (« TMI ») entered.
 - **Paid for the year** = what the economic view of the year counts in the
   taxes category: instalments, a balance paid the next year with the period
   of the year, refunds deducted. **Gap** = total − paid: left to pay, or
-  paid too much. A year before the first category tree can be entered,
-  without control.
+  paid too much. For a [prior year](#prior-years), the total entered for the
+  category. A year before the first category tree can be entered, without
+  control.
 
 **Example**, fiscal year 2026, with the salary sheet of the example:
 
@@ -689,7 +741,8 @@ period, the flight ticket would form a trip of its own on 12.3.2026.
 
 kWh are entered line by line, on the screen of the module. For a year:
 
-- **Price**: the total of the category in the economic view of the year.
+- **Price**: the total of the category in the economic view of the year. A
+  [prior year](#prior-years) has no line, and is not shown.
 - **kWh**: the kWh of each line are spread over its months like its amount
   (same rule, the last share takes the remainder); the year receives the
   months where its amount falls.
@@ -812,9 +865,9 @@ the expected files of an example ledger are in `batz-ui/test/fixtures/export/`.
 Everything entered or imported, in its state of the day: accounts, declared
 balances, statements, the category tree of each year, mapping and
 redistribution rules, transactions and their lines, the answers for carried
-shares, debts, what is entered in the modules, the insurances with what
-describes their documents, and the tasks of the monthly follow-up with the
-boxes the user touched.
+shares, debts, the totals of the prior years, what is entered in the modules,
+the insurances with what describes their documents, and the tasks of the
+monthly follow-up with the boxes the user touched.
 
 Not exported:
 
@@ -864,7 +917,7 @@ says the same in French.
 
 ### Files
 
-Twenty-one CSV files, always present (a file without data holds its headers),
+Twenty-two CSV files, always present (a file without data holds its headers),
 and `LISEZMOI.txt`: the date of the export, the version of the app, the
 number of transactions, each file with its number of rows, what is left out,
 the format, how to open a file in Excel, and a pointer to this section.
@@ -880,6 +933,7 @@ the format, how to open a file in Excel, and a pointer to this section.
 | `transactions.csv` | line of a transaction | Date; Compte; Montant; Texte de la banque; Description; Note; Statut; Type; Catégorie; Début de période; Fin de période; Montant de la ligne; Compte de contrepartie; Relevé; Rang dans le relevé; Dépense remboursée; idTransaction; idLigne; idCompte; idCatégorie; idCompteContrepartie; idRelevé; idLigneRemboursée |
 | `parts-reportees.csv` | answer for a carried share | Date de paiement; Description; Montant; Année; Catégorie choisie; Catégorie d'origine; id; idLigne; idTransaction; idCatégorieChoisie; idCatégorieOrigine |
 | `dettes.csv` | debt | Sens; Personne; Montant; Pourcentage; Total; Date de l'événement; Date de la transaction de la facture; Date de la demande; Date de la transaction du remboursement; Description; Remboursée; Saisie le; Cochée le; id; idTransactionFacture; idTransactionRemboursement |
+| `annees-precedentes.csv` | total of a category in a prior year (a prior year without total: one row) | Année; Catégorie; Nature; Montant; id; idCatégorie; idAnnée |
 | `fiches-salaire.csv` | salary sheet | Année; Brut; Net; id |
 | `deductions-salaire.csv` | deduction of a sheet | Année; Rang; Libellé; Montant; id; idFiche |
 | `annees-fiscales.csv` | fiscal year | Année; Fortune imposable; TMI; id |

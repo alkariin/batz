@@ -12,13 +12,14 @@ import '../modules/salary_page.dart';
 import '../modules/subscriptions_page.dart';
 import '../modules/taxes_page.dart';
 import '../modules/vacations_page.dart';
+import '../prior_years/prior_years_page.dart';
 import '../redistribution/redistribution_page.dart';
 import '../server/server_cubit.dart';
 import '../server/server_page.dart';
 import '../../version.dart';
 
-/// « Plus »: the analyses (the modules), the debts, the subscriptions and the
-/// insurances, then the settings.
+/// « Plus »: the analyses (the modules), the debts, the subscriptions, the
+/// insurances and the prior years, then the settings.
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
 
@@ -86,6 +87,14 @@ class MorePage extends StatelessWidget {
             subtitle: Text(l.insurancesMenuHint),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InsurancesPage())),
+          ),
+          ListTile(
+            key: const Key('morePriorYears'),
+            leading: const Icon(Icons.history),
+            title: Text(l.priorYearsTitle),
+            subtitle: Text(l.priorYearsMenuHint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PriorYearsPage())),
           ),
           const Divider(),
           _Section(l.moreSettings),

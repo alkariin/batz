@@ -22,9 +22,12 @@ import 'split_editor.dart';
 /// period. A new entry in one category may have several dates: it records
 /// one transaction per date.
 class EntryFormPage extends StatefulWidget {
-  const EntryFormPage({super.key, this.transaction});
+  const EntryFormPage({super.key, this.transaction, this.initialDate});
 
   final LedgerTransaction? transaction;
+
+  /// The date proposed for a new entry; today by default.
+  final CalendarDate? initialDate;
 
   @override
   State<EntryFormPage> createState() => _EntryFormPageState();
@@ -33,7 +36,7 @@ class EntryFormPage extends StatefulWidget {
 class _EntryFormPageState extends State<EntryFormPage> {
   late final LedgerTransaction? _existing = widget.transaction;
   late final _amount = TextEditingController(text: _existing == null ? '' : formatAmount(_existing.amount.abs()));
-  late final _date = TextEditingController(text: DateField.text(_existing?.date ?? CalendarDate.today()));
+  late final _date = TextEditingController(text: DateField.text(_initialDate));
   late final _description = TextEditingController(text: _existing?.description);
   late final _note = TextEditingController(text: _existing?.note);
   late final _periodStart = TextEditingController(text: DateField.text(_existing?.line?.periodStart ?? _initialDate));
@@ -76,7 +79,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
   /// The payment date read last, that split lines over it follow.
   late CalendarDate _paymentDate = _initialDate;
 
-  CalendarDate get _initialDate => _existing?.date ?? CalendarDate.today();
+  CalendarDate get _initialDate => _existing?.date ?? widget.initialDate ?? CalendarDate.today();
 
   @override
   void dispose() {
@@ -177,11 +180,15 @@ class _EntryFormPageState extends State<EntryFormPage> {
     });
   }
 
-  /// Accounts that accept a manual expense or income.
+  /// Accounts that accept a manual expense or income on the date typed last:
+  /// a detailed account only in a prior year.
   List<Account> _accounts(Ledger ledger) => [
     for (final a in ledger.sortedAccounts)
-      if ((!a.archived || a.id == _existing?.accountId) && !a.isDetailed && a.type != AccountType.debts) a,
+      if ((!a.archived || a.id == _existing?.accountId) && ledger.acceptsManualEntry(a, _paymentDate)) a,
   ];
+
+  /// The account chosen, when it accepts an entry on the date typed last.
+  String? _accountIn(List<Account> accounts) => accounts.any((a) => a.id == _accountId) ? _accountId : null;
 
   /// A new payment date: split lines over the previous one follow it. A new
   /// payment year: each category becomes the one of the same name in that
@@ -231,7 +238,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
     final String? problem;
     if (amounts.contains(null)) {
       problem = l.errorAmountInvalid;
-    } else if (_accountId == null) {
+    } else if (_accountIn(_accounts(ledger)) == null) {
       problem = l.errorAccountMissing;
     } else if (category == null) {
       problem = l.errorCategoryMissing;
@@ -290,7 +297,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
       problem = l.errorAmountInvalid;
     } else if (date == null || (_customPeriod && !refund && !split && (start == null || end == null))) {
       problem = l.errorDateInvalid;
-    } else if (_accountId == null) {
+    } else if (_accountIn(_accounts(ledger)) == null) {
       problem = l.errorAccountMissing;
     } else if (refund && _refundedLineId == null) {
       problem = l.refundExpenseMissing;
@@ -413,10 +420,15 @@ class _EntryFormPageState extends State<EntryFormPage> {
                 ),
               ),
           ],
+          if (ledger.isPriorYear(_year))
+            _Notice(l.entryPriorYear('$_year'), key: const Key('entryPriorYear'))
+          // A past year never used so far: most likely before batz.
+          else if (_existing == null && _year < CalendarDate.today().year && !ledger.trees.containsKey(_year))
+            _Notice(l.entryPastYear('$_year'), key: const Key('entryPastYear')),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: ValueKey('account-${accounts.length}'),
-            initialValue: accounts.any((a) => a.id == _accountId) ? _accountId : null,
+            initialValue: _accountIn(accounts),
             isExpanded: true,
             decoration: InputDecoration(labelText: l.fieldAccount),
             items: [for (final a in accounts) DropdownMenuItem(value: a.id, child: Text(a.name))],
@@ -537,7 +549,7 @@ class _EntryFormPageState extends State<EntryFormPage> {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice(this.text);
+  const _Notice(this.text, {super.key});
 
   final String text;
 

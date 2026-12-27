@@ -4,6 +4,7 @@ import 'package:batz/domain/ledger/balance.dart';
 import 'package:batz/domain/ledger/category.dart';
 import 'package:batz/domain/ledger/debt.dart';
 import 'package:batz/domain/ledger/ledger.dart';
+import 'package:batz/domain/ledger/prior_year.dart';
 import 'package:batz/domain/ledger/redistribution.dart';
 import 'package:batz/domain/ledger/rule.dart';
 import 'package:batz/domain/ledger/share_classification.dart';
@@ -114,6 +115,10 @@ Ledger exportExampleLedger() {
       const Category(id: 'cat-vacations', year: 2026, name: 'Vacances', parentId: 'g-daily', position: 1),
       const Category(id: 'cat-taxes', year: 2026, name: 'Impôts', parentId: 'g-daily', position: 2),
       const Category(id: 'cat-lost', year: 2026, name: 'Ancienne catégorie', parentId: 'cat-gone'),
+      const Category(id: 'g-income-2025', year: 2025, name: 'Revenus', nature: CategoryNature.income),
+      const Category(id: 'cat-salary-2025', year: 2025, name: 'Salaire', parentId: 'g-income-2025'),
+      const Category(id: 'g-housing-2025', year: 2025, name: 'Logement', nature: CategoryNature.expense, position: 1),
+      const Category(id: 'cat-rent-2025', year: 2025, name: 'Loyer', parentId: 'g-housing-2025'),
       const Category(id: 'g-housing-2027', year: 2027, name: 'Logement', nature: CategoryNature.expense),
       const Category(id: 'cat-rent-2027', year: 2027, name: 'Loyer', parentId: 'g-housing-2027'),
     ],
@@ -210,6 +215,15 @@ Ledger exportExampleLedger() {
         enteredOn: _d(2026, 4, 1),
         checkedOn: _d(2026, 5, 2),
       ),
+    ],
+    // 2024 has no total yet.
+    priorYears: const [
+      PriorYear(id: 'prior-2024', year: 2024),
+      PriorYear(id: 'prior-2025', year: 2025),
+    ],
+    priorYearTotals: const [
+      PriorYearTotal(id: 'total-salary', categoryId: 'cat-salary-2025', amount: 8200000),
+      PriorYearTotal(id: 'total-rent', categoryId: 'cat-rent-2025', amount: -2040000),
     ],
     modules: ModuleRecords(
       settings: const [ModuleSetting(id: 'set-vacations', module: ModuleKind.vacations, categoryName: 'Vacances')],

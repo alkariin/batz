@@ -148,6 +148,8 @@ class WealthExplanation {
     required List<AccountAmount> outsideWealth,
     required this.wealthAtStart,
     required this.wealthAtEnd,
+    this.isPrior = false,
+    this.otherChanges = 0,
   }) : valueVariations = List.unmodifiable(valueVariations),
        addedAccounts = List.unmodifiable(addedAccounts),
        outsideWealth = List.unmodifiable(outsideWealth);
@@ -162,6 +164,14 @@ class WealthExplanation {
   /// Whether the year has an annual view: a year before the first category
   /// tree has none, and its three results are zero.
   final bool hasView;
+
+  /// Whether the year is a prior year: both results are the one entered, and
+  /// what it does not explain is [otherChanges].
+  final bool isPrior;
+
+  /// For a prior year only, the one line that is a remainder: its
+  /// transactions are unknown, so nothing says where it comes from.
+  final int otherChanges;
 
   /// Income minus expenses of the economic view of the year.
   final int economicResult;
@@ -220,7 +230,13 @@ class WealthExplanation {
   /// The lines after the cash-flow result, added to it: what the tests
   /// compare with [wealthChange]. The screen shows the lines, never this.
   int get explained =>
-      cashResult + valueVariationsTotal + addedAccountsTotal + debtsChange + unclassified + outsideWealthTotal;
+      cashResult +
+      valueVariationsTotal +
+      addedAccountsTotal +
+      debtsChange +
+      unclassified +
+      outsideWealthTotal +
+      otherChanges;
 
   static int _sum(List<AccountAmount> amounts) => amounts.fold(0, (sum, a) => sum + a.amount);
 }
@@ -379,6 +395,7 @@ class Wealth {
       }
       if (any) variations.add(AccountAmount(account.accountId, account.account, variation));
     }
+    if (ledger.isPriorYear(year)) return _explainPrior(year, start, end, economic, added);
 
     // The movements of the year: on the debts accounts, and on accounts
     // without a balance yet or that no longer exist.
@@ -435,6 +452,42 @@ class Wealth {
       outsideWealth: outside,
       wealthAtStart: fortuneAt(start),
       wealthAtEnd: fortuneAt(end),
+    );
+  }
+
+  /// The table of a prior year: the result entered, the accounts added, the
+  /// change of the debts, and what they do not explain.
+  WealthExplanation _explainPrior(
+    int year,
+    CalendarDate start,
+    CalendarDate end,
+    YearView? view,
+    List<AccountAmount> added,
+  ) {
+    final result = view?.savings.total ?? 0;
+    final debtsAtStart = ledger.openDebtsAt(start), debtsAtEnd = ledger.openDebtsAt(end);
+    final atStart = fortuneAt(start), atEnd = fortuneAt(end);
+    final addedTotal = added.fold(0, (sum, a) => sum + a.amount);
+    return WealthExplanation(
+      year: year,
+      start: start,
+      end: end,
+      hasView: view != null,
+      isPrior: true,
+      economicResult: result,
+      paidForOtherYears: 0,
+      paidInOtherYears: 0,
+      cashResult: result,
+      valueVariations: const [],
+      addedAccounts: added,
+      openDebtsAtStart: debtsAtStart,
+      openDebtsAtEnd: debtsAtEnd,
+      debtsAccountsMovements: 0,
+      unclassified: 0,
+      outsideWealth: const [],
+      wealthAtStart: atStart,
+      wealthAtEnd: atEnd,
+      otherChanges: atEnd - atStart - result - addedTotal - (debtsAtEnd - debtsAtStart),
     );
   }
 

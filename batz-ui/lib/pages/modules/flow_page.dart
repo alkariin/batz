@@ -68,18 +68,20 @@ class _FlowPageState extends State<FlowPage> {
         key: const Key('flowList'),
         padding: const EdgeInsets.all(16),
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<ViewKind>(
-              key: const Key('flowKind'),
-              segments: [
-                ButtonSegment(value: ViewKind.cash, label: Text(l.yearViewCash)),
-                ButtonSegment(value: ViewKind.economic, label: Text(l.yearViewEconomic)),
-              ],
-              selected: {_kind},
-              onSelectionChanged: (s) => setState(() => _kind = s.single),
+          // Both views of a prior year are the totals entered.
+          if (!ledger.isPriorYear(widget.year))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<ViewKind>(
+                key: const Key('flowKind'),
+                segments: [
+                  ButtonSegment(value: ViewKind.cash, label: Text(l.yearViewCash)),
+                  ButtonSegment(value: ViewKind.economic, label: Text(l.yearViewEconomic)),
+                ],
+                selected: {_kind},
+                onSelectionChanged: (s) => setState(() => _kind = s.single),
+              ),
             ),
-          ),
           const SizedBox(height: 8),
           for (final note in notes) Text(note, style: theme.textTheme.bodySmall),
           if (gap != null && gap != 0)

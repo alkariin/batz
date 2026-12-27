@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import '../calendar_date.dart';
 import '../ledger/category.dart';
 import '../ledger/ledger.dart';
+import '../ledger/prior_year.dart';
 import '../ledger/transaction.dart';
 import '../modules/settings.dart';
 import '../modules/insurances.dart';
@@ -123,6 +124,7 @@ abstract final class ExportHeaders {
     'idTransactionFacture',
     'idTransactionRemboursement',
   ];
+  static const priorYears = ['Année', 'Catégorie', 'Nature', 'Montant', 'id', 'idCatégorie', 'idAnnée'];
   static const salarySheets = ['Année', 'Brut', 'Net', 'id'];
   static const salaryDeductions = ['Année', 'Rang', 'Libellé', 'Montant', 'id', 'idFiche'];
   static const taxYears = ['Année', 'Fortune imposable', 'TMI', 'id'];
@@ -181,6 +183,7 @@ abstract final class ExportHeaders {
     ExportFiles.transactions: transactions,
     ExportFiles.shares: shares,
     ExportFiles.debts: debts,
+    ExportFiles.priorYears: priorYears,
     ExportFiles.salarySheets: salarySheets,
     ExportFiles.salaryDeductions: salaryDeductions,
     ExportFiles.taxYears: taxYears,
@@ -196,7 +199,7 @@ abstract final class ExportHeaders {
   };
 }
 
-/// The twenty-one CSV files of an export of [ledger], in the order of
+/// The twenty-two CSV files of an export of [ledger], in the order of
 /// [ExportFiles.all].
 List<ExportFile> exportFiles(Ledger ledger) => _Exporter(ledger).files();
 
@@ -220,6 +223,7 @@ class _Exporter {
     _file(ExportFiles.transactions, _transactions()),
     _file(ExportFiles.shares, _shares()),
     _file(ExportFiles.debts, _debts()),
+    _file(ExportFiles.priorYears, _priorYears()),
     _file(ExportFiles.salarySheets, _salarySheets()),
     _file(ExportFiles.salaryDeductions, _salaryDeductions()),
     _file(ExportFiles.taxYears, _taxYears()),
@@ -527,6 +531,38 @@ class _Exporter {
           _id(d.refundTransactionId),
         ],
     ];
+  }
+
+  /// One row per total, and one for a prior year without any. A total whose
+  /// year is no longer a prior year (a merge) keeps its row, without idAnnée.
+  List<List<Cell?>> _priorYears() {
+    final totals = ledger.priorYearTotals.values.toList();
+    final years = {for (final t in totals) _allCategories[t.categoryId]?.year};
+    final rows = [
+      for (final t in totals)
+        (year: _allCategories[t.categoryId]?.year, path: _paths[t.categoryId], id: t.id, total: t as PriorYearTotal?),
+      for (final y in ledger.priorYears.values)
+        if (!years.contains(y.year)) (year: y.year as int?, path: null, id: y.id, total: null),
+    ]..sort((a, b) => _compare([a.year, a.path, a.id], [b.year, b.path, b.id]));
+    return [
+      for (final (:year, path: _, id: _, :total) in rows)
+        [
+          _int(year),
+          _categoryPath(total?.categoryId),
+          total == null ? null : _natureOf(total.categoryId),
+          _amount(total?.amount),
+          _id(total?.id),
+          _id(total?.categoryId),
+          _id(ledger.priorYears[year]?.id),
+        ],
+    ];
+  }
+
+  /// The nature of the top-level group of a category of a tree.
+  Cell? _natureOf(String categoryId) {
+    final category = ledger.categories[categoryId];
+    if (category == null) return null;
+    return PlainCell(ExportLabels.natures[ledger.trees[category.year]!.natureOf(categoryId)]!);
   }
 
   List<List<Cell?>> _salarySheets() {

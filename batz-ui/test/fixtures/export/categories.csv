@@ -1,4 +1,8 @@
 ﻿Année;Chemin;Nom;Nature;Groupe parent;Position;id;idParent
+2025;Revenus;Revenus;revenus;;0;g-income-2025;
+2025;Revenus > Salaire;Salaire;;Revenus;0;cat-salary-2025;g-income-2025
+2025;Logement;Logement;dépenses;;1;g-housing-2025;
+2025;Logement > Loyer;Loyer;;Logement;0;cat-rent-2025;g-housing-2025
 2026;Revenus;Revenus;revenus;;0;g-income;
 2026;Revenus > Salaire;Salaire;;Revenus;0;cat-salary;g-income
 2026;Logement;Logement;dépenses;;1;g-housing;

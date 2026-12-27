@@ -156,6 +156,7 @@ use plain SQLite.
 | `shareClassification` | `share_classifications` | lineId, year, categoryId, originCategoryId |
 | `balance` | `balances` | accountId, date, amount, note (identifier computed from the account and the date) |
 | `debt` | `debts` | direction, person, amount, basisPoints, eventDate, invoiceDate, requestDate, receivedDate, description, repaid, enteredOn, checkedOn, sourceTransactionId, refundTransactionId |
+| `priorYear`, `priorYearTotal` | `prior_years`, `prior_year_totals` | year; categoryId, amount signed as a result (identifiers computed from the year and from the category) |
 | `moduleSetting` | `module_settings` | module, categoryName (identifier computed from the module) |
 | `salarySheet`, `salaryDeduction` | `salary_sheets`, `salary_deductions` | year, gross, net; sheetId, label, amount, rank |
 | `taxYear`, `taxLine` | `tax_years`, `tax_lines` | year, taxableWealth, marginalRate; year, tax, base, baseRate, coefficient |

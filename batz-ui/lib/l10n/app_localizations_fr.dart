@@ -3143,6 +3143,170 @@ class AppLocalizationsFr extends AppLocalizations {
   String get subscriptionInvalid => 'Valeur invalide : vérifiez le montant et les dates.';
 
   @override
+  String get priorYearsTitle => 'Années précédentes';
+
+  @override
+  String get priorYearsMenuHint => 'Le résultat et le bilan des années d\'avant batz.';
+
+  @override
+  String get priorYearsIntro =>
+      'Une année précédente est connue par ses totaux par catégorie et par le solde de chaque compte au 31 décembre, sans ses transactions.';
+
+  @override
+  String get priorYearsNone => 'Aucune année précédente. Ajoutez-en une avec le bouton +.';
+
+  @override
+  String get priorYearAdd => 'Ajouter une année précédente';
+
+  @override
+  String get priorYearAddYear => 'Année';
+
+  @override
+  String get priorYearAddConfirm => 'Ajouter';
+
+  @override
+  String priorYearAddTransactions(String year, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transactions',
+      one: 'une transaction',
+    );
+    return '$year contient déjà $_temp0. Sa vue annuelle montrera les totaux saisis à leur place, et ce qui a été saisi à la main ne comptera plus dans les soldes.';
+  }
+
+  @override
+  String priorYearTitle(String year) {
+    return 'Année $year';
+  }
+
+  @override
+  String priorYearSummary(String result, String date, String wealth) {
+    return 'Résultat $result\nFortune au $date : $wealth';
+  }
+
+  @override
+  String get priorYearResult => 'Résultat';
+
+  @override
+  String get priorYearResultHint =>
+      'Ce que chaque catégorie a rapporté ou coûté sur toute l\'année. Une dépense se saisit sans signe moins ; une case vide compte zéro.';
+
+  @override
+  String priorYearCategories(String year) {
+    return 'Modifier les catégories de $year';
+  }
+
+  @override
+  String priorYearBalance(String date) {
+    return 'Bilan au $date';
+  }
+
+  @override
+  String get priorYearBalanceHint =>
+      'Le solde de chaque compte ce jour-là. Laissez vide un compte qui n\'existait pas encore.';
+
+  @override
+  String get priorYearStatementBalance => 'Donné par les relevés';
+
+  @override
+  String get priorYearWealth => 'Fortune';
+
+  @override
+  String get priorYearEntries => 'Paiements qui concernent les années suivantes';
+
+  @override
+  String priorYearEntriesHint(String year) {
+    return 'Un abonnement payé en $year pour douze mois, par exemple : saisissez-le sur le compte qui l\'a payé, avec sa période. Il ne change ni la fortune ni les totaux de $year ; ses parts des années suivantes comptent dans leur vue économique.';
+  }
+
+  @override
+  String get priorYearEntryAdd => 'Ajouter un paiement';
+
+  @override
+  String priorYearSaved(String year) {
+    return 'Année $year enregistrée.';
+  }
+
+  @override
+  String priorYearInvalidAmount(String name) {
+    return 'Montant invalide : $name.';
+  }
+
+  @override
+  String get priorYearRemove => 'Retirer des années précédentes';
+
+  @override
+  String priorYearRemoveConfirm(String year) {
+    return 'Retirer $year des années précédentes ? Ses totaux sont effacés. Ses catégories, ses soldes et ses transactions restent, et comptent à nouveau comme ceux d\'une année ordinaire.';
+  }
+
+  @override
+  String priorYearRemoved(String year) {
+    return '$year ne fait plus partie des années précédentes.';
+  }
+
+  @override
+  String get errorUnknownPriorYear => 'Cette année ne fait pas partie des années précédentes.';
+
+  @override
+  String get errorPriorYearNotPast => 'Seule une année terminée peut être une année précédente.';
+
+  @override
+  String get errorPriorYearExists => 'Cette année fait déjà partie des années précédentes.';
+
+  @override
+  String errorPriorYearHasEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count paiements ont été saisis',
+      one: 'un paiement a été saisi',
+    );
+    String _temp1 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Supprimez-les', one: 'Supprimez-le');
+    return 'Impossible : $_temp0 à la main sur un compte importé, ce que seule une année précédente accepte. $_temp1 d\'abord.';
+  }
+
+  @override
+  String get errorParentHasPriorYearTotal =>
+      'Impossible : cette catégorie a un total saisi dans Plus › Années précédentes. Effacez-le avant de lui donner des sous-catégories.';
+
+  @override
+  String yearPrior(String year) {
+    return '$year est une année précédente : ses montants sont les totaux saisis.';
+  }
+
+  @override
+  String entryPriorYear(String year) {
+    return '$year est une année précédente : ce paiement ne change ni la fortune ni les totaux de $year. Indiquez la période qu\'il concerne : seules ses parts des années suivantes comptent.';
+  }
+
+  @override
+  String entryPastYear(String year) {
+    return 'Ce paiement comptera dans les soldes. S\'il date d\'avant votre suivi dans batz, ajoutez d\'abord $year dans Plus › Années précédentes.';
+  }
+
+  @override
+  String get explainPriorResult => 'Résultat saisi';
+
+  @override
+  String get explainPriorOther => '+ Autres variations';
+
+  @override
+  String get explainPriorOtherHint =>
+      'Ce que le résultat saisi n\'explique pas : variations de valeur, oublis, montants approximatifs.';
+
+  @override
+  String explainPriorEnd(String date) {
+    return 'Fortune au $date';
+  }
+
+  @override
+  String explainPriorNoStart(String date) {
+    return 'Sans bilan au $date, la variation de l\'année n\'est pas connue.';
+  }
+
+  @override
   String get exportMenu => 'Exporter les données';
 
   @override

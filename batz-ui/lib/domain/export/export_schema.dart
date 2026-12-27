@@ -9,6 +9,7 @@ import '../ledger/account.dart';
 import '../ledger/balance.dart';
 import '../ledger/category.dart';
 import '../ledger/debt.dart';
+import '../ledger/prior_year.dart';
 import '../ledger/redistribution.dart';
 import '../ledger/rule.dart';
 import '../ledger/share_classification.dart';
@@ -34,6 +35,7 @@ abstract final class ExportFiles {
   static const transactions = 'transactions.csv';
   static const shares = 'parts-reportees.csv';
   static const debts = 'dettes.csv';
+  static const priorYears = 'annees-precedentes.csv';
   static const salarySheets = 'fiches-salaire.csv';
   static const salaryDeductions = 'deductions-salaire.csv';
   static const taxYears = 'annees-fiscales.csv';
@@ -57,6 +59,7 @@ abstract final class ExportFiles {
     transactions,
     shares,
     debts,
+    priorYears,
     salarySheets,
     salaryDeductions,
     taxYears,
@@ -253,6 +256,19 @@ final Map<String, ExportedEntity> exportSchema = {
       BalanceFields.date: ExportColumn('Date', _date),
       BalanceFields.amount: ExportColumn('Montant', _amount),
       BalanceFields.note: ExportColumn('Note', _text),
+    },
+  ),
+  PriorYearFields.entity: const ExportedEntity(
+    file: ExportFiles.priorYears,
+    idColumn: 'idAnnée',
+    fields: {PriorYearFields.year: ExportColumn('Année', ExportKind.integer)},
+  ),
+  PriorYearTotalFields.entity: const ExportedEntity(
+    file: ExportFiles.priorYears,
+    idColumn: 'id',
+    fields: {
+      PriorYearTotalFields.categoryId: ExportColumn('idCatégorie', _id),
+      PriorYearTotalFields.amount: ExportColumn('Montant', _amount),
     },
   ),
   StatementFields.entity: ExportedEntity(

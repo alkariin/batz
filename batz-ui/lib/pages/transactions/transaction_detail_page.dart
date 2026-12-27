@@ -32,7 +32,7 @@ class TransactionDetailPage extends StatelessWidget {
     if (t == null) return Scaffold(appBar: AppBar(title: Text(l.detailTitle)));
 
     // Imported lines keep the bank's amount, date and text (4.3).
-    final editable = !(ledger.accounts[t.accountId]?.isDetailed ?? false) && !t.isImported;
+    final editable = ledger.isManual(t);
     final line = t.line;
     // An attached refund follows the period of its expense.
     final expense = ledger.expenseOf(t);

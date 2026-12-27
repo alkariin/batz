@@ -59,7 +59,8 @@ extension BalanceOperations on Ledger {
   /// Declares that [accountId] holds [amount] at the end of [date], with
   /// [note]. A balance already declared that day is replaced. Refused, with
   /// its reason: an unknown account; the detailed account, whose statements
-  /// give the balance; a debts account, which has no balance of its own; a
+  /// give the balance, except in a prior year, before the day the first of
+  /// them opens on; a debts account, which has no balance of its own; a
   /// date after [today]. An archived account accepts one: declaring 0 takes
   /// it out of the wealth.
   Modification declareBalance(
@@ -103,10 +104,22 @@ extension BalanceOperations on Ledger {
     return Modification.delete(BalanceFields.entity, id);
   }
 
+  /// Whether the balance of [account] on [date] is declared by the user: not
+  /// on a debts account, nor on a detailed one, except in a prior year
+  /// before the opening balance of its first statement.
+  bool acceptsBalance(Account account, CalendarDate date) {
+    if (account.type == AccountType.debts) return false;
+    if (!account.isDetailed) return true;
+    final first = firstStatementStart(account.id);
+    return isPriorYear(date.year) && (first == null || date.isBefore(first.addDays(-1)));
+  }
+
   void _checkBalance(String accountId, CalendarDate date, CalendarDate today) {
     final account = accounts[accountId];
     if (account == null) throw const LedgerException(LedgerError.unknownAccount);
-    if (account.isDetailed) throw const LedgerException(LedgerError.balanceOnDetailedAccount);
+    if (account.isDetailed && !acceptsBalance(account, date)) {
+      throw const LedgerException(LedgerError.balanceOnDetailedAccount);
+    }
     if (account.type == AccountType.debts) throw const LedgerException(LedgerError.balanceOnDebtsAccount);
     if (date.isAfter(today)) throw const LedgerException(LedgerError.balanceInFuture);
   }

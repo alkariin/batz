@@ -7,6 +7,7 @@ import '../../domain/ledger/balance.dart';
 import '../../domain/ledger/category.dart';
 import '../../domain/ledger/debt.dart';
 import '../../domain/ledger/ledger.dart';
+import '../../domain/ledger/prior_year.dart';
 import '../../domain/ledger/redistribution.dart';
 import '../../domain/ledger/rule.dart';
 import '../../domain/ledger/share_classification.dart';
@@ -50,7 +51,7 @@ class LedgerRepository {
   Future<Ledger> load() async {
     final (
       (accounts, categories, transactions, lines, statements, deleted, deletedLines),
-      (rules, redistributions, answers, balances, debts),
+      (rules, redistributions, answers, balances, debts, priorYears, priorYearTotals),
       modules,
     ) = await (
       (
@@ -68,6 +69,8 @@ class LedgerRepository {
         _rows(shareClassificationsTable, _shareClassification),
         _rows(balancesTable, _balance),
         _rows(debtsTable, _debt),
+        _rows(priorYearsTable, _priorYear),
+        _rows(priorYearTotalsTable, _priorYearTotal),
       ).wait,
       _modules(),
     ).wait;
@@ -84,6 +87,8 @@ class LedgerRepository {
       shareClassifications: answers,
       balances: balances,
       debts: debts,
+      priorYears: priorYears,
+      priorYearTotals: priorYearTotals,
       modules: modules,
     );
   }
@@ -344,6 +349,20 @@ class LedgerRepository {
       sourceTransactionId: _string(row['source_transaction_id']),
       refundTransactionId: _string(row['refund_transaction_id']),
     );
+  }
+
+  /// A prior year needs its year.
+  static PriorYear? _priorYear(Map<String, Object?> row) {
+    final year = row['year'];
+    return year is int ? PriorYear(id: row['id']! as String, year: year) : null;
+  }
+
+  /// A total needs its category and an amount.
+  static PriorYearTotal? _priorYearTotal(Map<String, Object?> row) {
+    final categoryId = _string(row['category_id']);
+    final amount = row['amount'];
+    if (categoryId == null || amount is! int) return null;
+    return PriorYearTotal(id: row['id']! as String, categoryId: categoryId, amount: amount);
   }
 
   static CalendarDate? _date(Object? value) => CalendarDate.tryParse(value is String ? value : null);

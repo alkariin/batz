@@ -8,6 +8,7 @@ import '../../helpers/formats.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services.dart';
 import '../debts/debts_page.dart';
+import '../prior_years/prior_year_page.dart';
 import '../ledger_cubit.dart';
 import '../ledger_texts.dart';
 import '../validation/validation_page.dart';
@@ -288,77 +289,138 @@ class _WealthPageState extends State<WealthPage> {
             ),
             if (!table.hasView) Text(l.wealthNoTree, key: const Key('wealthNoTree'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            line(
-              'economic',
-              l.explainEconomic,
-              formatAmount(table.economicResult),
-              onTap: table.hasView ? () => _push(YearPage(initialYear: year)) : null,
-            ),
-            line('offsets', l.explainOffsets, signed(table.periodOffsets)),
-            line(
-              'cash',
-              l.explainCash,
-              formatAmount(table.cashResult),
-              strong: true,
-              onTap: table.hasView ? () => _push(YearPage(initialYear: year)) : null,
-            ),
-            const Divider(),
-            line(
-              'variations',
-              l.explainVariations,
-              signed(table.valueVariationsTotal),
-              details: byAccount('variations', table.valueVariations),
-            ),
-            line(
-              'added',
-              l.explainAdded,
-              signed(table.addedAccountsTotal),
-              details: byAccount('added', table.addedAccounts),
-            ),
-            line(
-              'debts',
-              l.explainDebts,
-              signed(table.debtsChange),
-              details: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 16, right: 28, bottom: 4),
-                  child: Text(
-                    l.explainDebtsDetail(
-                      formatAmount(table.openDebtsAtStart),
-                      formatAmount(table.openDebtsAtEnd),
-                      signed(table.debtsAccountsMovements),
-                    ),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-            line(
-              'unclassified',
-              l.explainUnclassified,
-              signed(table.unclassified),
-              onTap: () => _push(const ValidationPage()),
-            ),
-            // « Hors fortune » only when it is not zero.
-            if (table.outsideWealthTotal != 0)
+            if (table.isPrior)
+              ..._explainPrior(l, wealth, table, line: line, byAccount: byAccount)
+            else ...[
               line(
-                'outside',
-                l.explainOutside,
-                signed(table.outsideWealthTotal),
+                'economic',
+                l.explainEconomic,
+                formatAmount(table.economicResult),
+                onTap: table.hasView ? () => _push(YearPage(initialYear: year)) : null,
+              ),
+              line('offsets', l.explainOffsets, signed(table.periodOffsets)),
+              line(
+                'cash',
+                l.explainCash,
+                formatAmount(table.cashResult),
+                strong: true,
+                onTap: table.hasView ? () => _push(YearPage(initialYear: year)) : null,
+              ),
+              const Divider(),
+              line(
+                'variations',
+                l.explainVariations,
+                signed(table.valueVariationsTotal),
+                details: byAccount('variations', table.valueVariations),
+              ),
+              line(
+                'added',
+                l.explainAdded,
+                signed(table.addedAccountsTotal),
+                details: byAccount('added', table.addedAccounts),
+              ),
+              line(
+                'debts',
+                l.explainDebts,
+                signed(table.debtsChange),
                 details: [
                   Padding(
                     padding: const EdgeInsets.only(left: 16, right: 28, bottom: 4),
-                    child: Text(l.explainOutsideHint, style: theme.textTheme.bodySmall),
+                    child: Text(
+                      l.explainDebtsDetail(
+                        formatAmount(table.openDebtsAtStart),
+                        formatAmount(table.openDebtsAtEnd),
+                        signed(table.debtsAccountsMovements),
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
                   ),
-                  ...byAccount('outside', table.outsideWealth),
                 ],
               ),
-            const Divider(),
-            line('change', l.explainChange, signed(table.wealthChange), strong: true),
+              line(
+                'unclassified',
+                l.explainUnclassified,
+                signed(table.unclassified),
+                onTap: () => _push(const ValidationPage()),
+              ),
+              // « Hors fortune » only when it is not zero.
+              if (table.outsideWealthTotal != 0)
+                line(
+                  'outside',
+                  l.explainOutside,
+                  signed(table.outsideWealthTotal),
+                  details: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16, right: 28, bottom: 4),
+                      child: Text(l.explainOutsideHint, style: theme.textTheme.bodySmall),
+                    ),
+                    ...byAccount('outside', table.outsideWealth),
+                  ],
+                ),
+              const Divider(),
+              line('change', l.explainChange, signed(table.wealthChange), strong: true),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  /// The lines of a prior year: the result entered against the change of the
+  /// wealth, and what it does not explain. Without the balances of the year
+  /// before, the wealth at its end only.
+  List<Widget> _explainPrior(
+    AppLocalizations l,
+    Wealth wealth,
+    WealthExplanation table, {
+    required Widget Function(
+      String key,
+      String label,
+      String amount, {
+      bool strong,
+      VoidCallback? onTap,
+      List<Widget> details,
+    })
+    line,
+    required List<Widget> Function(String line, List<AccountAmount> amounts) byAccount,
+  }) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    String signed(int cents) => formatAmount(cents, explicitPlus: true);
+    final first = wealth.firstDate;
+    final startKnown = first != null && !first.isAfter(table.start);
+    return [
+      line(
+        'economic',
+        l.explainPriorResult,
+        formatAmount(table.economicResult),
+        onTap: () => _push(PriorYearPage(year: table.year)),
+      ),
+      if (startKnown) ...[
+        if (table.addedAccounts.isNotEmpty)
+          line(
+            'added',
+            l.explainAdded,
+            signed(table.addedAccountsTotal),
+            details: byAccount('added', table.addedAccounts),
+          ),
+        if (table.debtsChange != 0) line('debts', l.explainDebts, signed(table.debtsChange)),
+        line(
+          'other',
+          l.explainPriorOther,
+          signed(table.otherChanges),
+          details: [
+            Padding(
+              padding: const EdgeInsets.only(left: 16, right: 28, bottom: 4),
+              child: Text(l.explainPriorOtherHint, style: small),
+            ),
+          ],
+        ),
+        const Divider(),
+        line('change', l.explainChange, signed(table.wealthChange), strong: true),
+      ] else
+        Text(l.explainPriorNoStart(DateField.text(table.start)), key: const Key('explainPriorNoStart'), style: small),
+      line('end', l.explainPriorEnd(DateField.text(table.end)), formatAmount(table.wealthAtEnd), strong: true),
+    ];
   }
 }
 

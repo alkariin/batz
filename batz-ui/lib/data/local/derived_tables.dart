@@ -2,6 +2,7 @@ import '../../domain/ledger/account.dart';
 import '../../domain/ledger/balance.dart';
 import '../../domain/ledger/category.dart';
 import '../../domain/ledger/debt.dart';
+import '../../domain/ledger/prior_year.dart';
 import '../../domain/ledger/redistribution.dart';
 import '../../domain/ledger/rule.dart';
 import '../../domain/ledger/share_classification.dart';
@@ -123,6 +124,8 @@ final List<DerivedTable> appDerivedTables = [
   shareClassificationsTable,
   balancesTable,
   debtsTable,
+  priorYearsTable,
+  priorYearTotalsTable,
   moduleSettingsTable,
   salarySheetsTable,
   salaryDeductionsTable,
@@ -281,6 +284,21 @@ final debtsTable = DerivedTable(
     DebtFields.checkedOn: const DerivedColumn.text('checked_on'),
     DebtFields.sourceTransactionId: const DerivedColumn.text('source_transaction_id'),
     DebtFields.refundTransactionId: const DerivedColumn.text('refund_transaction_id'),
+  },
+);
+
+final priorYearsTable = DerivedTable(
+  entity: PriorYearFields.entity,
+  table: 'prior_years',
+  columns: {PriorYearFields.year: const DerivedColumn.integer('year')},
+);
+
+final priorYearTotalsTable = DerivedTable(
+  entity: PriorYearTotalFields.entity,
+  table: 'prior_year_totals',
+  columns: {
+    PriorYearTotalFields.categoryId: const DerivedColumn.text('category_id'),
+    PriorYearTotalFields.amount: const DerivedColumn.integer('amount'),
   },
 );
 

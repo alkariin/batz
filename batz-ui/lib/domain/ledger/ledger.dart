@@ -7,6 +7,7 @@ import 'category.dart';
 import 'debt.dart';
 import 'issues.dart';
 import 'ledger_exception.dart';
+import 'prior_year.dart';
 import 'proposal.dart';
 import 'redistribution.dart';
 import 'rule.dart';
@@ -39,6 +40,8 @@ class Ledger {
     Iterable<ShareClassification> shareClassifications = const [],
     Iterable<DeclaredBalance> balances = const [],
     Iterable<Debt> debts = const [],
+    Iterable<PriorYear> priorYears = const [],
+    Iterable<PriorYearTotal> priorYearTotals = const [],
     ModuleRecords? modules,
   }) : this._(
          accounts,
@@ -53,6 +56,8 @@ class Ledger {
          shareClassifications,
          balances,
          debts,
+         priorYears,
+         priorYearTotals,
          modules ?? ModuleRecords.empty,
        );
 
@@ -69,6 +74,8 @@ class Ledger {
     Iterable<ShareClassification> shareClassifications,
     Iterable<DeclaredBalance> balances,
     Iterable<Debt> debts,
+    Iterable<PriorYear> priorYears,
+    Iterable<PriorYearTotal> priorYearTotals,
     this.modules,
   ) : accounts = {for (final a in accounts) a.id: a},
       trees = forest.trees,
@@ -80,7 +87,9 @@ class Ledger {
       redistributions = {for (final r in redistributions) r.id: r},
       shareClassifications = {for (final c in shareClassifications) (c.lineId, c.year): c},
       declaredBalances = {for (final b in balances) b.id: b},
-      debts = {for (final d in debts) d.id: d};
+      debts = {for (final d in debts) d.id: d},
+      priorYears = {for (final y in priorYears) y.year: y},
+      priorYearTotals = {for (final t in priorYearTotals) t.categoryId: t};
 
   static Map<String, LedgerTransaction> _attach(
     Iterable<LedgerTransaction> transactions,
@@ -137,6 +146,13 @@ class Ledger {
 
   /// The debts table, by identifier (see debt.dart for its operations).
   final Map<String, Debt> debts;
+
+  /// The prior years, by year (see prior_year.dart for their operations).
+  final Map<int, PriorYear> priorYears;
+
+  /// The totals entered for the prior years, by category: they count while
+  /// the year of their category is a prior year.
+  final Map<String, PriorYearTotal> priorYearTotals;
 
   /// What the user entered in the modules (see `domain/modules/`).
   final ModuleRecords modules;
@@ -211,6 +227,31 @@ class Ledger {
     }
     return result;
   }();
+
+  // ------------------------------------------------------------- prior years
+
+  /// Whether [year] is known by its totals and its balance sheet rather
+  /// than by its transactions.
+  bool isPriorYear(int year) => priorYears.containsKey(year);
+
+  /// Whether [transaction] moves the balances of its accounts: all do, but
+  /// those typed by hand in a prior year. A line of a statement always does:
+  /// the balances of the bank include it.
+  bool movesBalances(LedgerTransaction transaction) => transaction.isImported || !isPriorYear(transaction.date.year);
+
+  /// The day the first statement of [accountId] starts; null without one.
+  CalendarDate? firstStatementStart(String accountId) => statementsOf(accountId).firstOrNull?.periodStart;
+
+  /// Whether [account] accepts an expense or an income typed by hand on
+  /// [date]. A debts account never does. A detailed one takes its
+  /// transactions from its statements, except in a prior year, before the
+  /// first of them.
+  bool acceptsManualEntry(Account account, CalendarDate date) {
+    if (account.type == AccountType.debts) return false;
+    if (!account.isDetailed) return true;
+    final first = firstStatementStart(account.id);
+    return isPriorYear(date.year) && (first == null || date.isBefore(first));
+  }
 
   // ---------------------------------------------------------------- accounts
 
@@ -459,9 +500,9 @@ class Ledger {
     return changes.isEmpty ? null : Modification(changes);
   }
 
-  /// Deletes [id], with the mapping rules that classify in it: refused
-  /// while it has children, or while transactions or redistribution rules
-  /// use it, with their number.
+  /// Deletes [id], with the mapping rules that classify in it and its total
+  /// in a prior year: refused while it has children, or while transactions
+  /// or redistribution rules use it, with their number.
   Modification removeCategory(String id) {
     final category = _category(id);
     if (trees[category.year]!.hasChildren(id)) throw const LedgerException(LedgerError.categoryHasChildren);
@@ -473,6 +514,7 @@ class Ledger {
       FieldChange(CategoryFields.entity, id, deletedField, true),
       for (final rule in rules.values)
         if (rule.targetCategoryId == id) FieldChange(RuleFields.entity, rule.id, deletedField, true),
+      if (priorYearTotals[id] case final total?) FieldChange(PriorYearTotalFields.entity, total.id, deletedField, true),
     ]);
   }
 
@@ -496,6 +538,9 @@ class Ledger {
     if (!tree.byId.containsKey(parentId)) throw const LedgerException(LedgerError.unknownCategory);
     final used = transactionsUsingCategory(parentId);
     if (used > 0) throw LedgerException(LedgerError.parentHasTransactions, count: used);
+    if (isPriorYear(tree.year) && priorYearTotals.containsKey(parentId)) {
+      throw const LedgerException(LedgerError.parentHasPriorYearTotal);
+    }
   }
 
   // ------------------------------------------------------------ transactions
@@ -707,7 +752,7 @@ class Ledger {
   /// of a year that has none is created once.
   Modification recordEntries(List<NewEntry> entries) {
     for (final entry in entries) {
-      _checkManualAccount(entry.draft.accountId, transfer: false);
+      _checkManualAccount(entry.draft.accountId, entry.draft.date, transfer: false);
     }
     return Modification([
       for (final (:id, :lineId, :draft) in entries) ...[
@@ -723,7 +768,12 @@ class Ledger {
   Modification updateEntry(String id, EntryDraft draft) {
     final existing = _manualTransaction(id);
     if (existing.isTransfer) throw const LedgerException(LedgerError.unknownTransaction);
-    _checkManualAccount(draft.accountId, transfer: false, allowArchived: draft.accountId == existing.accountId);
+    _checkManualAccount(
+      draft.accountId,
+      draft.date,
+      transfer: false,
+      allowArchived: draft.accountId == existing.accountId,
+    );
     return Modification([
       ..._entryChanges(id, existing.line?.id ?? fallbackLineId(id), draft, existing: existing),
       ...treeChangesFor(draft.date.year),
@@ -869,9 +919,15 @@ class Ledger {
   List<FieldChange> _transferChanges(String id, TransferDraft draft, {required LedgerTransaction? previous}) {
     if (draft.cents <= 0) throw const LedgerException(LedgerError.amountRequired);
     if (draft.fromAccountId == draft.toAccountId) throw const LedgerException(LedgerError.sameAccount);
-    _checkManualAccount(draft.fromAccountId, transfer: true, allowArchived: draft.fromAccountId == previous?.accountId);
+    _checkManualAccount(
+      draft.fromAccountId,
+      draft.date,
+      transfer: true,
+      allowArchived: draft.fromAccountId == previous?.accountId,
+    );
     _checkManualAccount(
       draft.toAccountId,
+      draft.date,
       transfer: true,
       allowArchived: draft.toAccountId == previous?.counterpartAccountId,
     );
@@ -901,28 +957,37 @@ class Ledger {
     ]);
   }
 
-  /// A transaction the user may modify or delete: not on the detailed
-  /// account, whose transactions come only from statements (4.3).
+  /// Whether the user may modify or delete [transaction]: not a line of a
+  /// statement, nor on a detailed account, whose transactions come only from
+  /// statements (4.3), except what was typed there in a prior year.
+  bool isManual(LedgerTransaction transaction) =>
+      !transaction.isImported &&
+      (!(accounts[transaction.accountId]?.isDetailed ?? false) || isPriorYear(transaction.date.year));
+
+  /// The transaction [id], when [isManual].
   LedgerTransaction _manualTransaction(String id) {
     final transaction = transactions[id];
     if (transaction == null) throw const LedgerException(LedgerError.unknownTransaction);
+    if (isManual(transaction)) return transaction;
     if (accounts[transaction.accountId]?.isDetailed ?? false) {
       throw const LedgerException(LedgerError.detailedAccountManual);
     }
     // Its amount, date, account and text come from the bank, even if import
     // was disabled on the account since.
-    if (transaction.isImported) throw const LedgerException(LedgerError.importedTransaction);
-    return transaction;
+    throw const LedgerException(LedgerError.importedTransaction);
   }
 
   /// Manual entries are refused on the detailed account (its transactions
-  /// come only from statements) and, for expenses and incomes, on a debts
+  /// come only from statements, but for the expenses and incomes of a prior
+  /// year: [acceptsManualEntry]) and, for expenses and incomes, on a debts
   /// account (changed only through the debts table). See docs/decisions.md.
-  void _checkManualAccount(String accountId, {required bool transfer, bool allowArchived = false}) {
+  void _checkManualAccount(String accountId, CalendarDate date, {required bool transfer, bool allowArchived = false}) {
     final account = accounts[accountId];
     if (account == null) throw const LedgerException(LedgerError.unknownAccount);
     if (account.archived && !allowArchived) throw const LedgerException(LedgerError.archivedAccount);
-    if (account.isDetailed) throw const LedgerException(LedgerError.detailedAccountManual);
+    if (account.isDetailed && (transfer || !acceptsManualEntry(account, date))) {
+      throw const LedgerException(LedgerError.detailedAccountManual);
+    }
     if (!transfer && account.type == AccountType.debts) throw const LedgerException(LedgerError.debtsAccountManual);
   }
 

@@ -5232,6 +5232,234 @@ abstract class AppLocalizations {
   /// **'Valeur invalide : vérifiez le montant et les dates.'**
   String get subscriptionInvalid;
 
+  /// No description provided for @priorYearsTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Années précédentes'**
+  String get priorYearsTitle;
+
+  /// No description provided for @priorYearsMenuHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le résultat et le bilan des années d\'avant batz.'**
+  String get priorYearsMenuHint;
+
+  /// No description provided for @priorYearsIntro.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une année précédente est connue par ses totaux par catégorie et par le solde de chaque compte au 31 décembre, sans ses transactions.'**
+  String get priorYearsIntro;
+
+  /// No description provided for @priorYearsNone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune année précédente. Ajoutez-en une avec le bouton +.'**
+  String get priorYearsNone;
+
+  /// No description provided for @priorYearAdd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une année précédente'**
+  String get priorYearAdd;
+
+  /// No description provided for @priorYearAddYear.
+  ///
+  /// In fr, this message translates to:
+  /// **'Année'**
+  String get priorYearAddYear;
+
+  /// No description provided for @priorYearAddConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get priorYearAddConfirm;
+
+  /// No description provided for @priorYearAddTransactions.
+  ///
+  /// In fr, this message translates to:
+  /// **'{year} contient déjà {count, plural, =1{une transaction} other{{count} transactions}}. Sa vue annuelle montrera les totaux saisis à leur place, et ce qui a été saisi à la main ne comptera plus dans les soldes.'**
+  String priorYearAddTransactions(String year, int count);
+
+  /// No description provided for @priorYearTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Année {year}'**
+  String priorYearTitle(String year);
+
+  /// No description provided for @priorYearSummary.
+  ///
+  /// In fr, this message translates to:
+  /// **'Résultat {result}\nFortune au {date} : {wealth}'**
+  String priorYearSummary(String result, String date, String wealth);
+
+  /// No description provided for @priorYearResult.
+  ///
+  /// In fr, this message translates to:
+  /// **'Résultat'**
+  String get priorYearResult;
+
+  /// No description provided for @priorYearResultHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce que chaque catégorie a rapporté ou coûté sur toute l\'année. Une dépense se saisit sans signe moins ; une case vide compte zéro.'**
+  String get priorYearResultHint;
+
+  /// No description provided for @priorYearCategories.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier les catégories de {year}'**
+  String priorYearCategories(String year);
+
+  /// No description provided for @priorYearBalance.
+  ///
+  /// In fr, this message translates to:
+  /// **'Bilan au {date}'**
+  String priorYearBalance(String date);
+
+  /// No description provided for @priorYearBalanceHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le solde de chaque compte ce jour-là. Laissez vide un compte qui n\'existait pas encore.'**
+  String get priorYearBalanceHint;
+
+  /// No description provided for @priorYearStatementBalance.
+  ///
+  /// In fr, this message translates to:
+  /// **'Donné par les relevés'**
+  String get priorYearStatementBalance;
+
+  /// No description provided for @priorYearWealth.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fortune'**
+  String get priorYearWealth;
+
+  /// No description provided for @priorYearEntries.
+  ///
+  /// In fr, this message translates to:
+  /// **'Paiements qui concernent les années suivantes'**
+  String get priorYearEntries;
+
+  /// No description provided for @priorYearEntriesHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un abonnement payé en {year} pour douze mois, par exemple : saisissez-le sur le compte qui l\'a payé, avec sa période. Il ne change ni la fortune ni les totaux de {year} ; ses parts des années suivantes comptent dans leur vue économique.'**
+  String priorYearEntriesHint(String year);
+
+  /// No description provided for @priorYearEntryAdd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un paiement'**
+  String get priorYearEntryAdd;
+
+  /// No description provided for @priorYearSaved.
+  ///
+  /// In fr, this message translates to:
+  /// **'Année {year} enregistrée.'**
+  String priorYearSaved(String year);
+
+  /// No description provided for @priorYearInvalidAmount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Montant invalide : {name}.'**
+  String priorYearInvalidAmount(String name);
+
+  /// No description provided for @priorYearRemove.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer des années précédentes'**
+  String get priorYearRemove;
+
+  /// No description provided for @priorYearRemoveConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer {year} des années précédentes ? Ses totaux sont effacés. Ses catégories, ses soldes et ses transactions restent, et comptent à nouveau comme ceux d\'une année ordinaire.'**
+  String priorYearRemoveConfirm(String year);
+
+  /// No description provided for @priorYearRemoved.
+  ///
+  /// In fr, this message translates to:
+  /// **'{year} ne fait plus partie des années précédentes.'**
+  String priorYearRemoved(String year);
+
+  /// No description provided for @errorUnknownPriorYear.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette année ne fait pas partie des années précédentes.'**
+  String get errorUnknownPriorYear;
+
+  /// No description provided for @errorPriorYearNotPast.
+  ///
+  /// In fr, this message translates to:
+  /// **'Seule une année terminée peut être une année précédente.'**
+  String get errorPriorYearNotPast;
+
+  /// No description provided for @errorPriorYearExists.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette année fait déjà partie des années précédentes.'**
+  String get errorPriorYearExists;
+
+  /// No description provided for @errorPriorYearHasEntries.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible : {count, plural, =1{un paiement a été saisi} other{{count} paiements ont été saisis}} à la main sur un compte importé, ce que seule une année précédente accepte. {count, plural, =1{Supprimez-le} other{Supprimez-les}} d\'abord.'**
+  String errorPriorYearHasEntries(int count);
+
+  /// No description provided for @errorParentHasPriorYearTotal.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible : cette catégorie a un total saisi dans Plus › Années précédentes. Effacez-le avant de lui donner des sous-catégories.'**
+  String get errorParentHasPriorYearTotal;
+
+  /// No description provided for @yearPrior.
+  ///
+  /// In fr, this message translates to:
+  /// **'{year} est une année précédente : ses montants sont les totaux saisis.'**
+  String yearPrior(String year);
+
+  /// No description provided for @entryPriorYear.
+  ///
+  /// In fr, this message translates to:
+  /// **'{year} est une année précédente : ce paiement ne change ni la fortune ni les totaux de {year}. Indiquez la période qu\'il concerne : seules ses parts des années suivantes comptent.'**
+  String entryPriorYear(String year);
+
+  /// No description provided for @entryPastYear.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce paiement comptera dans les soldes. S\'il date d\'avant votre suivi dans batz, ajoutez d\'abord {year} dans Plus › Années précédentes.'**
+  String entryPastYear(String year);
+
+  /// No description provided for @explainPriorResult.
+  ///
+  /// In fr, this message translates to:
+  /// **'Résultat saisi'**
+  String get explainPriorResult;
+
+  /// No description provided for @explainPriorOther.
+  ///
+  /// In fr, this message translates to:
+  /// **'+ Autres variations'**
+  String get explainPriorOther;
+
+  /// No description provided for @explainPriorOtherHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce que le résultat saisi n\'explique pas : variations de valeur, oublis, montants approximatifs.'**
+  String get explainPriorOtherHint;
+
+  /// No description provided for @explainPriorEnd.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fortune au {date}'**
+  String explainPriorEnd(String date);
+
+  /// No description provided for @explainPriorNoStart.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans bilan au {date}, la variation de l\'année n\'est pas connue.'**
+  String explainPriorNoStart(String date);
+
   /// No description provided for @exportMenu.
   ///
   /// In fr, this message translates to:

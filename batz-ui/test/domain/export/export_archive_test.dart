@@ -19,7 +19,7 @@ void main() {
   test('a dated name, the number of files and of transactions', () {
     expect(archive.fileName, 'batz-export-2026-11-21.zip');
     expect(exportFileName(CalendarDate(2027, 1, 5)), 'batz-export-2027-01-05.zip');
-    expect((archive.csvFiles, archive.transactions), (21, 9));
+    expect((archive.csvFiles, archive.transactions), (22, 9));
   });
 
   test('the library reads it back: the twenty-one CSV files then LISEZMOI.txt, each as written', () {
@@ -47,7 +47,7 @@ void main() {
     ]) {
       expect(lines.where((l) => RegExp('^  ${RegExp.escape(name)} +$rows\$').hasMatch(l)), hasLength(1), reason: name);
     }
-    expect(lines.where((l) => RegExp(r'^  \S+\.csv +\d+$').hasMatch(l)), hasLength(21));
+    expect(lines.where((l) => RegExp(r'^  \S+\.csv +\d+$').hasMatch(l)), hasLength(22));
     expect(text, contains("n'est pas chiffré"));
     expect(text, contains('séparateur point-virgule'));
     expect(text, contains('1234.50'));

@@ -1,0 +1,4 @@
+﻿Année;Catégorie;Nature;Montant;id;idCatégorie;idAnnée
+2024;;;;;;prior-2024
+2025;Logement > Loyer;dépenses;-20400.00;total-rent;cat-rent-2025;prior-2025
+2025;Revenus > Salaire;revenus;82000.00;total-salary;cat-salary-2025;prior-2025

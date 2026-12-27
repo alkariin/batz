@@ -37,6 +37,9 @@ PostFinance and the CSV exports of Neon, in Swiss francs.
   the gap with the expected balance is a value variation, never an expense.
   Debts, a monthly curve, and for each year a table that explains the change
   of the wealth to the cent ([wealth](docs/features.md#wealth)).
+- **Prior years.** Enter the result and the balance sheet of the years before
+  batz; a subscription paid then for this year counts its months, without
+  touching the wealth ([prior years](docs/features.md#prior-years)).
 - **Modules.** The annual salary sheet, a flow diagram from the gross salary
   to the taxes, the expenses down to their finest categories and the savings, taxes by fiscal year, trips,
   electricity with its kWh, subscriptions, insurances with their contracts,

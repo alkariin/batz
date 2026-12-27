@@ -12,6 +12,7 @@ import 'package:batz/domain/ledger/category.dart';
 import 'package:batz/domain/ledger/debt.dart';
 import 'package:batz/domain/ledger/ledger.dart';
 import 'package:batz/domain/ledger/ledger_exception.dart';
+import 'package:batz/domain/ledger/prior_year.dart';
 import 'package:batz/domain/ledger/redistribution.dart';
 import 'package:batz/domain/ledger/refund.dart';
 import 'package:batz/domain/ledger/transaction.dart';
@@ -52,6 +53,9 @@ Modification? randomOperation(Ledger l, Random r, String id) {
   if (r.nextInt(100) < 5) return _monthlyOperation(l, r, id);
   // Insurances, now and then.
   if (r.nextInt(100) < 5) return _insuranceOperation(l, r, id);
+
+  // Prior years, now and then.
+  if (r.nextInt(100) < 6) return _priorYearOperation(l, r, id);
 
   // Weighted: mostly entries and their corrections, like real use.
   final roll = r.nextInt(100);
@@ -401,6 +405,53 @@ Modification? _insuranceOperation(Ledger l, Random r, String id) {
           : l.updateInsuranceLink(link.id, label: 'Espace client', url: link.url);
   }
   return null;
+}
+
+/// Prior years: added, their totals and balances entered, a payment of the
+/// year on any account, and taken back.
+Modification? _priorYearOperation(Ledger l, Random r, String id) {
+  final today = CalendarDate(2026, 11, 20);
+  final years = l.priorYears.keys.toList()..sort();
+  if (years.isEmpty || r.nextInt(5) == 0) return l.addPriorYear(2024 + r.nextInt(2), today: today);
+  final year = _pick(r, years);
+  final categories = l.treeOrPreview(year).assignable;
+  final accounts = l.accounts.keys.toList()..sort();
+  switch (r.nextInt(6)) {
+    case 0:
+      return l.removePriorYear(year);
+    case 1 when categories.isNotEmpty:
+      return l.addCategory('cat-$id', year: year, name: 'Marché $id', parentId: _pick(r, categories).id);
+    case 2 || 3 when categories.isNotEmpty && accounts.isNotEmpty:
+      return l.recordEntry(
+        'tx-$id',
+        'ln-$id',
+        EntryDraft(
+          accountId: _pick(r, accounts),
+          date: CalendarDate(year, 11, 1 + r.nextInt(28)),
+          cents: 1 + r.nextInt(100000),
+          direction: Direction.outflow,
+          categoryId: _pick(r, categories).id,
+          periodStart: CalendarDate(year, 11, 1),
+          periodEnd: CalendarDate(year + 1, 10, 31),
+        ),
+      );
+    default:
+      int? amount() => r.nextInt(4) == 0 ? null : r.nextInt(2000000) - 1000000;
+      return l.savePriorYear(
+        year,
+        PriorYearDraft(
+          totals: {
+            for (final c in categories)
+              if (r.nextBool()) c.id: amount(),
+          },
+          balances: {
+            for (final a in accounts)
+              if (r.nextInt(4) == 0) a: amount(),
+          },
+        ),
+        today: today,
+      );
+  }
 }
 
 /// Tasks of the monthly follow-up and their boxes.

@@ -187,8 +187,13 @@ void main() {
           final value = row[exported.idColumn]!;
           if (value.isEmpty && mayBeEmpty) continue;
           // A subscription or an insurance without tranche, a task without
-          // box: one row.
-          if ({ExportFiles.subscriptions, ExportFiles.monthlyTasks, ExportFiles.insurances}.contains(exported.file) &&
+          // box, a prior year without total: one row.
+          if ({
+                ExportFiles.subscriptions,
+                ExportFiles.monthlyTasks,
+                ExportFiles.insurances,
+                ExportFiles.priorYears,
+              }.contains(exported.file) &&
               exported.idColumn == 'id' &&
               value.isEmpty) {
             continue;

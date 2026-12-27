@@ -115,7 +115,9 @@ class AccountBalances {
   final List<Movement> movements;
 
   /// Declared balances that do not count: those of a debts account or of an
-  /// account that no longer exists, which only a merge can leave.
+  /// account that no longer exists, which only a merge can leave; those of a
+  /// detailed account in a prior year, once a statement imported later gives
+  /// the balance of that day.
   final List<DeclaredBalance> ignored;
 
   final List<int> _keys;
@@ -246,6 +248,8 @@ class Balances {
   Map<String, AccountBalances> _build() {
     final movements = <String, List<Movement>>{};
     for (final t in ledger.transactions.values) {
+      // Typed in a prior year, whose balances are entered as they were.
+      if (!ledger.movesBalances(t)) continue;
       (movements[t.accountId] ??= []).add(Movement(t, t.amount, arrival: false));
       // The two lines of a transfer between detailed accounts each count on
       // their own account: neither arrives on the other.
@@ -281,10 +285,16 @@ class Balances {
       return byId != 0 ? byId : (a.arrival ? 1 : 0) - (b.arrival ? 1 : 0);
     });
     final counts = account != null && account.type != AccountType.debts;
+    // In a prior year, the statements win over a balance entered before they
+    // were imported.
+    final opening = account != null && account.isDetailed ? first?.periodStart.addDays(-1) : null;
+    bool covered(DeclaredBalance balance) =>
+        opening != null && ledger.isPriorYear(balance.date.year) && !balance.date.isBefore(opening);
     final points = <BalancePoint>[
       if (counts && first != null) BalancePoint.statement(first),
       if (counts)
-        for (final balance in declared) BalancePoint.declared(balance),
+        for (final balance in declared)
+          if (!covered(balance)) BalancePoint.declared(balance),
     ];
     // By date; on the same day, the statement first (its opening is the
     // balance the bank printed), then declared balances by identifier.
@@ -294,7 +304,10 @@ class Balances {
       if (a.isDeclared != b.isDeclared) return a.isDeclared ? 1 : -1;
       return (a.declared?.id ?? '').compareTo(b.declared?.id ?? '');
     });
-    final ignored = counts ? const <DeclaredBalance>[] : ([...declared]..sort((a, b) => a.date.compareTo(b.date)));
+    final ignored = [
+      for (final balance in declared)
+        if (!counts || covered(balance)) balance,
+    ]..sort((a, b) => a.date.compareTo(b.date));
     return AccountBalances._(id, account, points, movements, ignored);
   }
 }

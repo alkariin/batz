@@ -12,6 +12,7 @@ enum LedgerError {
   noTree,
   categoryLoop,
   parentHasTransactions,
+  parentHasPriorYearTotal,
   categoryHasChildren,
   categoryInUse,
   unknownTransaction,
@@ -78,6 +79,12 @@ enum LedgerError {
   balanceOnDetailedAccount,
   balanceOnDebtsAccount,
   balanceInFuture,
+
+  // Prior years.
+  unknownPriorYear,
+  priorYearNotPast,
+  priorYearExists,
+  priorYearHasEntries,
 
   // Debts.
   unknownDebt,

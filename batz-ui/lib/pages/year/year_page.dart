@@ -11,6 +11,7 @@ import '../../services.dart';
 import '../ledger_cubit.dart';
 import '../ledger_texts.dart';
 import '../modules/flow_page.dart';
+import '../prior_years/prior_year_page.dart';
 import '../redistribution/redistribution_page.dart';
 import '../shares/shares_page.dart';
 import '../validation/validation_page.dart';
@@ -176,6 +177,9 @@ class _YearPageState extends State<YearPage> {
     return lines;
   }
 
+  void _openPrior(BuildContext context, int year) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PriorYearPage(year: year)));
+
   void _open(BuildContext context, int year, _Line line, {int? month}) {
     final row = line.row;
     if (row == null) return;
@@ -219,7 +223,8 @@ class _YearPageState extends State<YearPage> {
       appBar: AppBar(title: Text(l.navYear)),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= monthColumnsBreakpoint;
+          // The totals of a prior year have no months.
+          final wide = constraints.maxWidth >= monthColumnsBreakpoint && !view.isPrior;
           return ListView(
             key: const Key('yearList'),
             padding: const EdgeInsets.only(bottom: 24),
@@ -237,15 +242,17 @@ class _YearPageState extends State<YearPage> {
                       items: [for (final y in years.reversed) DropdownMenuItem(value: y, child: Text('$y'))],
                       onChanged: (y) => setState(() => _year = y),
                     ),
-                    SegmentedButton<ViewKind>(
-                      key: const Key('viewKind'),
-                      segments: [
-                        ButtonSegment(value: ViewKind.cash, label: Text(l.yearViewCash)),
-                        ButtonSegment(value: ViewKind.economic, label: Text(l.yearViewEconomic)),
-                      ],
-                      selected: {_kind},
-                      onSelectionChanged: (s) => _setKind(s.single),
-                    ),
+                    // Both views of a prior year are the totals entered.
+                    if (!view.isPrior)
+                      SegmentedButton<ViewKind>(
+                        key: const Key('viewKind'),
+                        segments: [
+                          ButtonSegment(value: ViewKind.cash, label: Text(l.yearViewCash)),
+                          ButtonSegment(value: ViewKind.economic, label: Text(l.yearViewEconomic)),
+                        ],
+                        selected: {_kind},
+                        onSelectionChanged: (s) => _setKind(s.single),
+                      ),
                     OutlinedButton.icon(
                       key: const Key('yearFlow'),
                       onPressed: () => Navigator.of(context).push(
@@ -261,6 +268,8 @@ class _YearPageState extends State<YearPage> {
               ),
               _Header(view: view),
               if (view.isPreview) _Notice(l.yearPreview('$year')),
+              if (view.isPrior)
+                _Notice(l.yearPrior('$year'), key: const Key('yearPrior'), onTap: () => _openPrior(context, year)),
               if (view.inapplicable.isNotEmpty)
                 _Notice(
                   l.yearInapplicable(view.inapplicable.length),
@@ -278,12 +287,14 @@ class _YearPageState extends State<YearPage> {
                 ),
               if (wide)
                 _MonthHeader(l: l)
-              else
+              else if (!view.isPrior)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Text(l.yearCostsHint, style: theme.textTheme.bodySmall),
                 ),
-              for (final line in lines) wide ? _wideLine(context, l, year, line) : _narrowLine(context, l, year, line),
+              if (view.isPrior) const SizedBox(height: 8),
+              for (final line in lines)
+                wide ? _wideLine(context, l, year, line) : _narrowLine(context, l, year, line, prior: view.isPrior),
             ],
           );
         },
@@ -352,19 +363,24 @@ class _YearPageState extends State<YearPage> {
     );
   }
 
-  /// The total, the months unfolding below (narrow screens).
-  Widget _narrowLine(BuildContext context, AppLocalizations l, int year, _Line line) {
+  /// The total, the months unfolding below (narrow screens); for a [prior]
+  /// year, the total entered, which leads to its form.
+  Widget _narrowLine(BuildContext context, AppLocalizations l, int year, _Line line, {required bool prior}) {
     final theme = Theme.of(context);
-    final unfolded = _unfolded.contains(line.key);
+    final unfolded = !prior && _unfolded.contains(line.key);
     final style = line.strong ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600) : null;
     return Column(
       key: ValueKey('yearLine-${line.key}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         InkWell(
-          onTap: line.row == null ? null : () => _open(context, year, line),
+          onTap: prior
+              ? () => _openPrior(context, year)
+              : line.row == null
+              ? null
+              : () => _open(context, year, line),
           child: Padding(
-            padding: const EdgeInsets.only(left: 16),
+            padding: prior ? const EdgeInsets.fromLTRB(16, 8, 16, 8) : const EdgeInsets.only(left: 16),
             child: Row(
               children: [
                 Expanded(child: _label(context, line)),
@@ -373,14 +389,15 @@ class _YearPageState extends State<YearPage> {
                   key: ValueKey('yearAmount-${line.key}'),
                   style: style,
                 ),
-                IconButton(
-                  key: ValueKey('yearMonths-${line.key}'),
-                  tooltip: l.yearMonthDetail,
-                  icon: Icon(unfolded ? Icons.expand_less : Icons.calendar_view_month_outlined, size: 20),
-                  onPressed: () => setState(() {
-                    if (!_unfolded.remove(line.key)) _unfolded.add(line.key);
-                  }),
-                ),
+                if (!prior)
+                  IconButton(
+                    key: ValueKey('yearMonths-${line.key}'),
+                    tooltip: l.yearMonthDetail,
+                    icon: Icon(unfolded ? Icons.expand_less : Icons.calendar_view_month_outlined, size: 20),
+                    onPressed: () => setState(() {
+                      if (!_unfolded.remove(line.key)) _unfolded.add(line.key);
+                    }),
+                  ),
               ],
             ),
           ),
@@ -451,7 +468,7 @@ class _Header extends StatelessWidget {
                 figure('yearSavings', l.yearSavings, formatAmount(view.savings.total)),
                 if (!view.unclassified.isZero)
                   figure('yearUnclassified', l.yearUnclassified, formatAmount(view.unclassified.total)),
-                if (view.kind == ViewKind.economic) ...[
+                if (view.kind == ViewKind.economic && !view.isPrior) ...[
                   const Divider(),
                   Text(l.yearOffsets, style: theme.textTheme.labelLarge),
                   figure(
